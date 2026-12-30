@@ -13,16 +13,33 @@ public sealed class WorkspaceCatalog
             throw new ArgumentException("Workspace root cannot be a symbolic link or junction.");
     }
 
+    public string CreateProject(string name)
+    {
+        // WorkspaceEditor validates names; this method also enforces its direct-child boundary.
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name.Length > 128 || name.StartsWith('.') || name.EndsWith('.') ||
+            name.Trim() != name || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            name.Contains('/') || name.Contains('\\') || name.Contains(':'))
+            throw new ArgumentException("Invalid project name.");
+        if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            throw new ArgumentException("Linked workspace root.");
+        var path = Path.Combine(root,name);
+        if (Directory.Exists(path) || File.Exists(path)) throw new WorkspaceConflictException();
+        Directory.CreateDirectory(path);
+        return name;
+    }
+
     public string Resolve(string relativeName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(relativeName);
+        if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0) throw new ArgumentException("Linked workspace root.");
         if (Path.IsPathRooted(relativeName) || relativeName.Contains(':'))
             throw new ArgumentException("Use a relative workspace path.");
         var parts = relativeName.Split(new[] { '/', '\\' }, StringSplitOptions.None);
         var current = root;
         foreach (var part in parts)
         {
-            if (string.IsNullOrWhiteSpace(part) || part == "." || part == ".." || part.Trim() != part)
+            if (string.IsNullOrWhiteSpace(part) || part.StartsWith('.') || part.Trim() != part)
                 throw new ArgumentException("Invalid workspace path segment.");
             current = Path.GetFullPath(Path.Combine(current, part));
             var relative = Path.GetRelativePath(root, current);

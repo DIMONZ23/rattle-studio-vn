@@ -25,12 +25,12 @@ public sealed class WorkspaceEditor(WorkspaceCatalog catalog)
         { "node_modules", "bin", "obj", "dist", "build", "target", "coverage", "vendor", "__pycache__" };
     private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
         { ".rt", ".antt", ".cs", ".fs", ".vb", ".csproj", ".sln", ".java", ".kt", ".gradle",
-          ".js", ".jsx", ".ts", ".tsx", ".vue", ".html", ".css", ".scss", ".py", ".rs", ".go",
+          ".js", ".cjs", ".mjs", ".jsx", ".ts", ".tsx", ".vue", ".html", ".css", ".scss", ".py", ".rs", ".go",
           ".json", ".yaml", ".yml", ".toml", ".xml", ".md", ".txt", ".sql", ".sh", ".ps1", ".config" };
 
     private static void Segment(string s)
     {
-        if (s.Length == 0 || s.Length > 128 || s[0] == '.' || s.Trim() != s ||
+        if (s.Contains('/') || s.Contains((char)92) || s.Length == 0 || s.Length > 128 || s[0] == '.' || s.Trim() != s ||
             s.EndsWith('.') || s.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             s.IndexOfAny([':', '*', '?', '"', '<', '>', '|']) >= 0)
             throw new ArgumentException("Invalid file path.");
@@ -40,6 +40,23 @@ public sealed class WorkspaceEditor(WorkspaceCatalog catalog)
              stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) && "123456789¹²³".Contains(stem[3])))
             throw new ArgumentException("Reserved file name.");
     }
+
+    public string CreateProject(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        Segment(name);
+        if (Skipped.Contains(name)) throw new ArgumentException("Excluded project name.");
+        lock (gate) return catalog.CreateProject(name);
+    }
+
+    private string ResolveWorkspace(string workspace)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(workspace);
+        Segment(workspace);
+        if (Skipped.Contains(workspace)) throw new ArgumentException("Excluded project.");
+        return catalog.Resolve(workspace);
+    }
+
 
     private static bool Editable(string name) => Extensions.Contains(Path.GetExtension(name)) &&
         !name.Contains("secret", StringComparison.OrdinalIgnoreCase) &&
@@ -57,7 +74,7 @@ public sealed class WorkspaceEditor(WorkspaceCatalog catalog)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(relative);
         if (Path.IsPathRooted(relative) || relative.Length > 512) throw new ArgumentException("Use a relative file path.");
-        var root = catalog.Resolve(workspace);
+        var root = ResolveWorkspace(workspace);
         var parts = relative.Split(new char[]{'/', '\\'}, StringSplitOptions.None);
         if (parts.Length > 12) throw new ArgumentException("File path too deep.");
         var path = root;
@@ -85,7 +102,7 @@ public sealed class WorkspaceEditor(WorkspaceCatalog catalog)
     {
         lock (gate)
         {
-            var root = catalog.Resolve(workspace);
+            var root = ResolveWorkspace(workspace);
             var result = new List<WorkspaceFile>();
             var visited = 0;
             void Visit(string folder, int depth)

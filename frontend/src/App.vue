@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkspaceEditor from './WorkspaceEditor.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { api, type Adapter, type Health, type Job } from './api';
 const health=ref<Health|null>(null), adapters=ref<Adapter[]>([]), workspaces=ref<string[]>([]), jobs=ref<Job[]>([]);
@@ -30,7 +31,7 @@ async function load() {
 }
 async function refresh() {
   if(polling)return; polling=true;
-  try { jobs.value=await api.jobs(); if(!jobs.value.some(j=>j.id===selectedId.value)) selectedId.value=jobs.value[0]?.id??'' }
+  try { [jobs.value,health.value]=await Promise.all([api.jobs(),api.health()]); if(!jobs.value.some(j=>j.id===selectedId.value)) selectedId.value=jobs.value[0]?.id??'' }
   catch(e) { failure.value=e instanceof Error?e.message:String(e) }
   finally { polling=false }
 }
@@ -59,6 +60,7 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
       <a href="#dashboard" class="nav active"><span aria-hidden="true">◈</span> Tổng quan</a>
       <a href="#run" class="nav"><span aria-hidden="true">▷</span> Kiểm thử</a>
       <a href="#results" class="nav"><span aria-hidden="true">≡</span> Kết quả</a>
+      <a href="#editor" class="nav"><span aria-hidden="true">✎</span> Soạn thảo</a>
       <div class="side-bottom"><div class="mini-dot" :class="{good:health?.status==='ready'}"></div><div><strong>Local workspace</strong><small>Không gửi code lên cloud</small></div></div>
     </aside>
     <main>
@@ -67,7 +69,7 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
         <div><span class="eyebrow cyan">LOCAL-FIRST ENGINE</span><h2>Kiểm thử nhanh.<br />Kết quả minh bạch.</h2><p>Chạy các adapter đã cấu hình, xem trực tiếp log và kết quả. Không nhầm lẫn giữa kiểm thử và chứng minh hình thức.</p></div>
         <div class="engine"><span class="eyebrow">FORMAL VERIFICATION</span><strong data-testid="formal-status"><span class="warning-dot"></span>{{health?.formalVerification==='unavailable'?'Chưa sẵn sàng':'Chưa xác nhận'}}</strong><small>Rattle / AnTT · Chưa có chứng minh thật trong Studio</small></div>
       </section>
-      <div class="stats"><article><span>ĐANG XỬ LÝ</span><strong>{{active}}</strong><small>Tác vụ chờ hoặc đang chạy</small></article><article><span>ĐẠT</span><strong class="green">{{passed}}</strong><small>Kiểm thử thành công</small></article><article><span>KHÔNG ĐẠT</span><strong class="red">{{failed}}</strong><small>Kiểm thử phát hiện lỗi</small></article><article><span>TỔNG TÁC VỤ</span><strong>{{jobs.length}}</strong><small>Lịch sử phiên hiện tại</small></article></div>
+      <div class="stats"><article><span>ĐANG XỬ LÝ</span><strong>{{active}}</strong><small>Tác vụ chờ hoặc đang chạy</small></article><article><span>ĐẠT</span><strong class="green">{{passed}}</strong><small>Kiểm thử thành công</small></article><article><span>KHÔNG ĐẠT</span><strong class="red">{{failed}}</strong><small>Kiểm thử phát hiện lỗi</small></article><article><span>TỔNG TÁC VỤ</span><strong>{{jobs.length}}</strong><small>Kết quả đã ghi nhận</small></article></div>
       <section id="run" class="panel run-panel">
         <div class="section-heading"><div><span class="eyebrow">01 / EXECUTE</span><h2>Chạy kiểm thử</h2></div><button class="secondary" @click="load" :disabled="loading">↻ Làm mới</button></div>
         <p v-if="failure" class="notice" role="alert">{{failure}}</p>
@@ -80,6 +82,7 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
       </section>
       <section id="results" class="results-grid">
         <div class="panel history"><div class="section-heading"><div><span class="eyebrow">02 / HISTORY</span><h2>Lịch sử tác vụ</h2></div><span class="count">{{jobs.length}} job</span></div>
+          <p class="hint" v-if="health?.jobHistoryStorage">{{health.jobHistoryStorage==='persistent'?'Lịch sử đã hoàn thành được lưu trên máy.':'Không thể lưu lịch sử trên đĩa. Kết quả phiên này vẫn hiển thị.'}}</p>
           <div v-if="!jobs.length" class="empty"><div>◉</div><strong>Chưa có tác vụ</strong><p>Chọn workspace và bắt đầu lần kiểm thử đầu tiên.</p></div>
           <button v-for="j in jobs" :key="j.id" :class="['job-row',{selected:j.id===selectedId}]" @click="pick(j.id)" :aria-label="'Mở '+j.workspace">
             <div class="job-info"><strong>{{j.workspace}}</strong><small>{{labels[j.adapterId]??j.adapterId}} · {{displayTime(j.createdAt)}}</small></div><span :class="['badge',jobStatus(j).toLowerCase()]">{{label(j)}}</span>
@@ -94,6 +97,7 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
           <div v-else class="empty"><strong>Chọn một tác vụ để xem kết quả.</strong><p>Thông tin kiểm thử và log sẽ hiện tại đây.</p></div>
         </div>
       </section>
+      <WorkspaceEditor :workspaces="workspaces" @refresh-projects="load" />
       <footer>Rattle Studio VN · Research preview · <span>Test PASS không đồng nghĩa Formal Proof.</span></footer>
     </main>
   </div>
