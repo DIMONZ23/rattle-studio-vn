@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory(prefix="rattle-api-test-") as temporary:
             check("foreign browser origin rejected",call("/api/session",authorized=False,extra={"Origin":"https://untrusted.invalid"})[0]==403)
             check("foreign host rejected",call("/api/health",authorized=False,extra={"Host":f"untrusted.invalid:{port}"})[0]==403)
             status, adapters, _=call("/api/adapters")
-            check("registered adapters listed",status==200 and {a["id"] for a in adapters}=={"node-test","dotnet-test","python-unittest"})
+            check("registered adapters listed",status==200 and {a["id"] for a in adapters}=={"node-test","dotnet-test","python-unittest","cypress-e2e","vitest","maven-test"})
             status,names,_=call("/api/workspaces")
             check("only workspace directories listed",status==200 and set(names)=={"positive","negative","slow"})
             check("path traversal rejected",call("/api/jobs","POST",{"workspace":"../","adapterId":"node-test"})[0]==400)

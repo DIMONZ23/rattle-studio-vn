@@ -15,7 +15,7 @@ public interface IFrameworkAdapter
 public sealed class FrameworkAdapters
 {
     private readonly IReadOnlyDictionary<string, IFrameworkAdapter> adapters =
-        new IFrameworkAdapter[] { new NodeTestAdapter(), new PythonTestAdapter(), new DotNetTestAdapter() }
+        new IFrameworkAdapter[] { new NodeTestAdapter(), new PythonTestAdapter(), new DotNetTestAdapter(), new CypressTestAdapter(), new VitestAdapter(), new MavenTestAdapter() }
         .ToDictionary(a => a.Id, StringComparer.Ordinal);
     public IEnumerable<string> SupportedIds => adapters.Keys.OrderBy(id => id, StringComparer.Ordinal);
     public IFrameworkAdapter Get(string id) => adapters.TryGetValue(id, out var adapter)

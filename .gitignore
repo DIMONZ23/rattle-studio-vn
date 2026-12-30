@@ -17,3 +17,7 @@ workspaces/
 src/RattleStudio.Api/wwwroot/
 frontend/playwright-report/
 frontend/test-results/
+**/target/
+**/.rattle-studio-history/
+**/.rattle-studio-state/
+tests/fixtures/framework-js/.smoke-*/
