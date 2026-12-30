@@ -10,15 +10,19 @@ var catalog = new WorkspaceCatalog(workspaceRoot);
 var portValue = Environment.GetEnvironmentVariable("RATTLE_STUDIO_PORT") ?? "7215";
 if (!int.TryParse(portValue, out var port) || port < 1024 || port > 65535)
     throw new InvalidOperationException("RATTLE_STUDIO_PORT must be between 1024 and 65535.");
+var timeoutValue=Environment.GetEnvironmentVariable("RATTLE_STUDIO_TEST_TIMEOUT_SECONDS")??"120";
+if(!int.TryParse(timeoutValue,out var timeoutSeconds)||timeoutSeconds<30||timeoutSeconds>1800)
+    throw new InvalidOperationException("RATTLE_STUDIO_TEST_TIMEOUT_SECONDS must be between 30 and 1800.");
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
 builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(catalog);
+builder.Services.AddSingleton<WorkspaceEditor>();
 builder.Services.AddSingleton<FrameworkAdapters>();
 builder.Services.AddSingleton(new AnTTOptions(Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_EXECUTABLE"),
     Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_DISTRO"), Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_USER")));
 builder.Services.AddSingleton<AnTTProofEngine>();
-builder.Services.AddSingleton(sp => new JobScheduler(sp.GetRequiredService<WorkspaceCatalog>()));
+builder.Services.AddSingleton(sp => new JobScheduler(sp.GetRequiredService<WorkspaceCatalog>(),timeout:TimeSpan.FromSeconds(timeoutSeconds),historyStore:new JobHistoryStore(workspaceRoot)));
 var app = builder.Build();
 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 var tokenBytes = Encoding.ASCII.GetBytes(token);
@@ -49,7 +53,7 @@ app.Use(async (context, next) => {
 });
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.MapGet("/api/health", () => Results.Ok(new { status="ready", formalVerification="unavailable" }));
+app.MapGet("/api/health", (JobScheduler scheduler) => Results.Ok(new { status="ready", formalVerification="unavailable", jobHistoryStorage=scheduler.HistoryAvailable?"persistent":"unavailable" }));
 app.MapGet("/api/session", () => Results.Ok(new { token }));
 app.MapGet("/api/adapters", (FrameworkAdapters registry) => Results.Ok(registry.SupportedIds.Select(id=>new{id,kind="test"})));
 app.MapGet("/api/workspaces", () => {
@@ -57,6 +61,7 @@ app.MapGet("/api/workspaces", () => {
     foreach(var path in Directory.EnumerateDirectories(workspaceRoot))
     {
         var name=Path.GetFileName(path);
+        if(name.StartsWith('.'))continue;
         try { catalog.Resolve(name); names.Add(name); }
         catch(ArgumentException) { /* skip invalid/linked dirs */ }
         catch(DirectoryNotFoundException) { /* changed concurrently */ }
@@ -92,7 +97,39 @@ app.MapPost("/api/proofs/check", async (ProofRequest input, AnTTProofEngine engi
     catch (DirectoryNotFoundException) { return Results.BadRequest(new { error="Workspace not found" }); }
     catch (FileNotFoundException) { return Results.BadRequest(new { error="Proof file not found" }); }
 });
+app.MapPost("/api/editor/project", (CreateProject input, WorkspaceEditor editor) => EditorResult(() => Results.Json(new {name=editor.CreateProject(input.Name)},statusCode:201)));
+app.MapGet("/api/editor/files", (string workspace, WorkspaceEditor editor) =>
+    EditorResult(() => Results.Ok(editor.List(workspace))));
+app.MapGet("/api/editor/file", (string workspace, string path, WorkspaceEditor editor) =>
+    EditorResult(() => Results.Ok(editor.Read(workspace, path))));
+app.MapGet("/api/editor/history", (string workspace, string path, WorkspaceEditor editor) =>
+    EditorResult(() => Results.Ok(editor.History(workspace, path))));
+app.MapPut("/api/editor/file", (EditFile input, WorkspaceEditor editor) =>
+    EditorResult(() => {
+        if (string.IsNullOrWhiteSpace(input.Revision)) return Results.BadRequest(new {error="revision required"});
+        try { return Results.Ok(editor.Save(input.Workspace,input.Path,input.Text,input.Revision,false)); }
+        catch (FileNotFoundException) { return Results.Conflict(new {error="file changed or removed"}); }
+        catch (DirectoryNotFoundException) { return Results.Conflict(new {error="file changed or removed"}); }
+    }));
+app.MapPost("/api/editor/file", (EditFile input, WorkspaceEditor editor) =>
+    EditorResult(() => Results.Json(editor.Save(input.Workspace,input.Path,input.Text,input.Revision,true),statusCode:201)));
+
 await app.RunAsync();
+static IResult EditorResult(Func<IResult> action)
+{
+    try { return action(); }
+    catch (WorkspaceConflictException) { return Results.Conflict(new {error="file changed on disk"}); }
+    catch (ArgumentException) { return Results.BadRequest(new {error="invalid or unsupported file"}); }
+    catch (FileNotFoundException) { return Results.NotFound(new {error="file not found"}); }
+    catch (DirectoryNotFoundException) { return Results.NotFound(new {error="workspace or folder not found"}); }
+    catch (UnauthorizedAccessException) { return Results.StatusCode(403); }
+    catch (IOException) { return Results.Json(new {error="file access failed"},statusCode:503); }
+    catch (System.Text.Json.JsonException) { return Results.Json(new {error="history unavailable"},statusCode:503); }
+}
+
+internal sealed record CreateProject(string Name);
+internal sealed record EditFile(string Workspace, string Path, string Text, string? Revision);
+
 
 internal sealed record SubmitJob(string Workspace, string AdapterId);
 internal sealed record ProofRequest(string Workspace, string File);

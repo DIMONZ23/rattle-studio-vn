@@ -10,11 +10,11 @@ public sealed record JobSnapshot(Guid Id, string Workspace, string AdapterId, Jo
 /// <summary>Bounded queue for trusted local test jobs. No command-line input from API callers.</summary>
 public sealed class JobScheduler : IAsyncDisposable
 {
-    private sealed class Entry(JobSnapshot initial, IFrameworkAdapter adapter, ProcessSpec spec)
+    private sealed class Entry(JobSnapshot initial, IFrameworkAdapter? adapter, ProcessSpec? spec)
     {
         public JobSnapshot Snapshot = initial;
-        public readonly IFrameworkAdapter Adapter = adapter;
-        public readonly ProcessSpec Spec = spec;
+        public readonly IFrameworkAdapter? Adapter = adapter;
+        public readonly ProcessSpec? Spec = spec;
         public readonly CancellationTokenSource Cancellation = new();
     }
 
@@ -28,10 +28,13 @@ public sealed class JobScheduler : IAsyncDisposable
     private readonly TimeSpan timeout;
     private readonly Func<ProcessSpec, CancellationToken, Task<ProcessResult>> execute;
     private bool stopping;
+    private readonly JobHistoryStore? historyStore;
+    public bool HistoryAvailable { get { lock (gate) return historyStore?.Available == true; } }
+    private void Persist() => historyStore?.Save(jobs.Values.Select(x=>x.Snapshot),historyLimit);
 
     public JobScheduler(WorkspaceCatalog catalog, int parallelism = 2, int queueCapacity = 16,
         int historyLimit = 100, TimeSpan? timeout = null,
-        Func<ProcessSpec, CancellationToken, Task<ProcessResult>>? execute = null)
+        Func<ProcessSpec, CancellationToken, Task<ProcessResult>>? execute = null, JobHistoryStore? historyStore = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         if (parallelism < 1 || queueCapacity < 1 || historyLimit < parallelism + queueCapacity)
@@ -41,6 +44,8 @@ public sealed class JobScheduler : IAsyncDisposable
         this.timeout = timeout ?? TimeSpan.FromMinutes(2);
         if (this.timeout <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(timeout));
         this.execute = execute ?? new ProcessRunner().RunAsync;
+        this.historyStore=historyStore;
+        if(historyStore is not null) foreach(var snapshot in historyStore.Load(historyLimit)) { var entry=new Entry(snapshot,null,null); entry.Cancellation.Dispose(); jobs.Add(snapshot.Id,entry); }
         channel = Channel.CreateBounded<Entry>(new BoundedChannelOptions(queueCapacity) {
             FullMode = BoundedChannelFullMode.Wait, SingleReader = parallelism == 1, SingleWriter = false
         });
@@ -67,6 +72,7 @@ public sealed class JobScheduler : IAsyncDisposable
             var entry = new Entry(initial, adapter, spec);
             if (!channel.Writer.TryWrite(entry)) { entry.Cancellation.Dispose(); return null; }
             jobs.Add(initial.Id, entry);
+            Persist();
             return initial;
         }
     }
@@ -82,6 +88,7 @@ public sealed class JobScheduler : IAsyncDisposable
             if (entry.Snapshot.Phase == JobPhase.Queued)
                 entry.Snapshot = entry.Snapshot with { Phase = JobPhase.Finished, FinishedAt = DateTimeOffset.UtcNow, Assessment = new(TestStatus.Cancelled) };
             entry.Cancellation.Cancel();
+            Persist();
             return true;
         }
     }
@@ -105,8 +112,8 @@ public sealed class JobScheduler : IAsyncDisposable
             string? error = null;
             try
             {
-                result = await execute(entry.Spec, entry.Cancellation.Token).ConfigureAwait(false);
-                assessment = entry.Adapter.Assess(result);
+                result = await execute(entry.Spec!, entry.Cancellation.Token).ConfigureAwait(false);
+                assessment = entry.Adapter!.Assess(result);
             }
             catch (OperationCanceledException) { assessment = new(TestStatus.Cancelled); }
             catch (Exception ex)
@@ -121,6 +128,7 @@ public sealed class JobScheduler : IAsyncDisposable
                     Phase = JobPhase.Finished, FinishedAt = DateTimeOffset.UtcNow,
                     Assessment = assessment, Process = result, Error = error
                 };
+                Persist();
                 entry.Cancellation.Dispose();
             }
         }
@@ -139,9 +147,11 @@ public sealed class JobScheduler : IAsyncDisposable
                         entry.Snapshot = entry.Snapshot with { Phase = JobPhase.Finished, FinishedAt = DateTimeOffset.UtcNow, Assessment = new(TestStatus.Cancelled) };
                     entry.Cancellation.Cancel();
                 }
+                Persist();
                 channel.Writer.TryComplete();
             }
         }
         await Task.WhenAll(workers).ConfigureAwait(false);
+        historyStore?.Dispose();
     }
 }
