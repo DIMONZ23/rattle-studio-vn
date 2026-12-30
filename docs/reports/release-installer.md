@@ -1,0 +1,23 @@
+# Release & Installer — candidate report (30/12/2026)
+
+## Phần đã triển khai
+- Nâng Studio C# từ .NET 8 (hết hỗ trợ 10/11/2026) lên .NET 10 LTS, SDK 10.0.405 và runtime 10.0.16. SDK được tải từ Microsoft và kiểm SHA512 theo release metadata, cài riêng cho Rattle, không đổi PATH hệ thống hay repo NAM.
+- Đóng ZIP self-contained Windows x64; manifest bind exact Git commit, version, RID, runtime, per-file SHA256+size, engineBundled=false và ZIP SHA256 sidecar.
+- Cài version riêng theo người dùng, giữ workspaces/history tách ra; từ chối ghi đè version cũ và kiểm manifest trước/sau copy. Không thêm registry, PATH hay cần admin. Launcher localhost có cổng chọn được.
+- Tệp ZIP chỉ chứa app/installer/hướng dẫn, không đưa workspace, history, credentials hoặc upstream toolchain chưa kiểm chứng lên repo.
+
+## Candidate đã thử
+- Commit chương trình và installer: `993478fe60567b06f14f27c1c05bc54d8177ea66`.
+- File `RattleStudioVN-0.2.0-preview.1-win-x64.zip` 50,392,089 bytes; SHA256 `04cf55ecc73e67098a43c1f224bbd33886ce6aee2c4877f845911b6135187700`; 352 file trong manifest.
+- **108/108** regression trên SDK 10.0.405, bao gồm VSTest fixture net10, framework thật, HTTP và Chrome.
+- **19/19** package smoke: ZIP digest; manifest; extra/tampered file từ chối; version install và reinstall không ghi đè; launcher chạy với PATH không có SDK; UI/API thật; không tự báo engine sẵn sàng; thiếu Node được báo Blocked; tạo project/file tiếng Việt, bảo vệ session, restart giữ file/revision/history/job.
+- Đây là kiểm thử cài tách biệt trên PC09, **không phải clean Windows OS**. Không được suy ra offline install hay hỗ trợ máy chưa có runtime adapter.
+- .NET self-contained không bao gồm WSL/Ubuntu/AnTT/Rattle hay Node/Python/JDK/Maven. Chỉ chạy kiểm thử với dependency framework phù hợp trên máy.
+
+## Gate còn lại
+1. Engine phải thật sự proof positive/wrong postcondition, bootstrap Stage4/5 bằng nhau, xác minh final engine SHA/pin và tích hợp cùng phiên bản Studio cuối.
+2. Build candidate **từ đúng commit đã tích hợp**, chạy lại full regression và 19 package smoke (thêm engine artifact/real proof smoke). Kiểm trên Windows sạch được hỗ trợ, không SDK/Studio cũ; nếu không có máy sạch, ghi rõ giới hạn và không tự gọi final gate đã qua.
+3. Chỉ ngày 05/01 sau gate mới merge/tag version chính xác vào main, không tạo tag tự động từ default branch. Nếu dùng GitHub CLI, tạo tag trên commit đã test, xác minh remote tag, dùng `--verify-tag` khi tạo release. Đối chiếu digest asset hoặc tải lại từ repo riêng đã autorizied để hash. Không coi draft/prerelease là latest full release.
+4. Candidate hiện chưa phải release cuối và không công bố thêm tag hoặc asset công khai.
+
+Nguồn: [Microsoft .NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy), [SDK 10 download](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), [GitHub CLI release create](https://cli.github.com/manual/gh_release_create).
