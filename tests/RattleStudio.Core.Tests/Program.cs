@@ -62,6 +62,7 @@ cases.AddRange(Module02Tests.Cases());
 cases.AddRange(Module03Tests.Cases());
 cases.AddRange(WorkspaceEditorTests.Cases());
 cases.AddRange(StructuredAdapterTests.Cases());
+cases.AddRange(RattleProofAssessmentTests.Cases());
 int failed = 0;
 foreach (var (name, check) in cases)
 {
