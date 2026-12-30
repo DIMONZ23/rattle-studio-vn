@@ -1,3 +1,12 @@
+export interface WorkspaceFile {path:string;bytes:number}
+export interface FileSnapshot {path:string;text:string;revision:string;hasBom:boolean}
+export interface FileRevision {revision:string;savedAt:string;bytes:number}
+export interface SaveResult {file:FileSnapshot;historyRecorded:boolean}
+export class ApiError extends Error {
+  constructor(public status:number, message:string){super(message)}
+}
+const editorQuery=(workspace:string,path?:string)=>new URLSearchParams({workspace,...(path===undefined?{}:{path})}).toString();
+
 export interface Adapter { id:string; kind:string }
 export interface Assessment { status:string; total:number|null; passed:number|null; failed:number|null; skipped:number|null }
 export interface RunProcess { outcome:string; exitCode:number|null; standardOutput:string; standardError:string; outputTruncated:boolean; duration:string }
@@ -6,7 +15,7 @@ export interface Job {
   createdAt:string; startedAt:string|null; finishedAt:string|null;
   assessment:Assessment|null; process:RunProcess|null; error:string|null;
 }
-export interface Health { status:string; formalVerification:string }
+export interface Health { status:string; formalVerification:string;jobHistoryStorage?:string }
 let token = '';
 let pendingSession:Promise<void>|null = null;
 async function session():Promise<void> {
@@ -25,10 +34,17 @@ async function request<T>(path:string, method='GET', body?:unknown, retry=true):
     ...(body!==undefined?{body:JSON.stringify(body)}:{})
   });
   if(response.status===401&&retry) { token=''; await session(); return request<T>(path,method,body,false) }
-  if(!response.ok) throw new Error(response.status===429?'Hàng đợi đang đầy. Thử lại sau.':response.status===400?'Workspace hoặc adapter không hợp lệ.':`Yêu cầu không thành công (HTTP ${response.status}).`);
+  if(!response.ok) throw new ApiError(response.status,response.status===429?'Hàng đợi đang đầy. Thử lại sau.':response.status===400?'Workspace hoặc adapter không hợp lệ.':`Yêu cầu không thành công (HTTP ${response.status}).`);
   return response.json() as Promise<T>;
 }
 export const api = {
+  editorProject:(name:string)=>request<{name:string}>('/api/editor/project','POST',{name}),
+  editorFiles:(workspace:string)=>request<WorkspaceFile[]>('/api/editor/files?'+editorQuery(workspace)),
+  editorRead:(workspace:string,path:string)=>request<FileSnapshot>('/api/editor/file?'+editorQuery(workspace,path)),
+  editorHistory:(workspace:string,path:string)=>request<FileRevision[]>('/api/editor/history?'+editorQuery(workspace,path)),
+  editorSave:(workspace:string,path:string,text:string,revision:string)=>request<SaveResult>('/api/editor/file','PUT',{workspace,path,text,revision}),
+  editorCreate:(workspace:string,path:string,text:string)=>request<SaveResult>('/api/editor/file','POST',{workspace,path,text,revision:null}),
+
   health:()=>request<Health>('/api/health'),
   adapters:()=>request<Adapter[]>('/api/adapters'),
   workspaces:()=>request<string[]>('/api/workspaces'),
