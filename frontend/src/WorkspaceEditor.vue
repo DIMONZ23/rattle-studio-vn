@@ -18,6 +18,7 @@ async function selectWorkspace(name:string) {
   try{files.value=await api.editorFiles(name)}
   catch(e){error.value=displayError(e)}finally{busy.value=false}
 }
+const selectedWorkspace=computed({get:()=>workspace.value,set:(name:string)=>{void selectWorkspace(name)}});
 watch(()=>props.workspaces, list=>{if(pendingWorkspace.value&&list.includes(pendingWorkspace.value)&&!busy.value){const name=pendingWorkspace.value;pendingWorkspace.value='';void selectWorkspace(name)}else if(!workspace.value&&list.length)void selectWorkspace(list[0]!)},{immediate:true});
 async function createProject(){
   if(!projectName.value.trim()||dirty.value||busy.value)return;
@@ -89,8 +90,8 @@ onUnmounted(()=>window.removeEventListener('beforeunload',beforeUnload));
     <div class="editor-grid">
       <aside class="editor-files">
         <label for="editor-workspace">Dự án</label>
-        <select id="editor-workspace" :value="workspace" :disabled="busy||dirty" @change="selectWorkspace(($event.target as HTMLSelectElement).value)">
-          <option value="" disabled>Chọn dự án</option><option v-for="w in workspaces" :key="w">{{w}}</option>
+        <select id="editor-workspace" v-model="selectedWorkspace" :disabled="busy||dirty">
+          <option value="" disabled>Chọn dự án</option><option v-for="w in workspaces" :key="w" :value="w">{{w}}</option>
         </select>
         <div class="file-toolbar"><label for="new-project">Tạo dự án trống</label><input id="new-project" v-model="projectName" placeholder="my-project" :disabled="busy||dirty"/><button class="secondary" :disabled="!projectName.trim()||busy||dirty" @click="createProject">Tạo dự án</button></div>
         <div class="file-toolbar"><label for="new-file">Tạo file mới</label><input id="new-file" v-model="newPath" placeholder="src/main.ts" :disabled="busy||dirty"/><button class="secondary" :disabled="!newPath.trim()||!workspace||busy||dirty" @click="startCreate">Tạo bản nháp</button></div>

@@ -8,6 +8,7 @@ const workspace=ref(''), adapter=ref(''), selectedId=ref(''), logTab=ref<'output
 const failure=ref(''), busy=ref(false), loading=ref(true);
 let timer:ReturnType<typeof setInterval>|undefined;
 let polling=false;
+let workspaceRequest=0;
 const labels:Record<string,string>={'cypress-e2e':'Cypress · E2E','vitest':'Vue / Vitest','maven-test':'Java · Maven / JUnit','node-test':'Node.js · Built-in Test','dotnet-test':'.NET · VSTest','python-unittest':'Python · unittest'};
 const statusLabels:Record<string,string>={Queued:'Đang chờ',Running:'Đang chạy',Passed:'Đạt',Failed:'Không đạt',Incomplete:'Chưa hoàn tất',NoEvidence:'Thiếu bằng chứng',Blocked:'Bị chặn',Cancelled:'Đã hủy',TimedOut:'Hết thời gian',Finished:'Hoàn tất'};
 const jobStatus=(j:Job)=>j.assessment?.status??j.phase;
@@ -31,12 +32,22 @@ async function checkProof(){
   try{proofResult.value=await api.checkProof(workspace,file)}catch(e){proofError.value=e instanceof Error?e.message:String(e)}
   finally{proofBusy.value=false}
 }
+async function refreshProjects() {
+  // A delayed initial list/refresh must not overwrite a newer list fetched after creation.
+  const request=++workspaceRequest;
+  try {
+    const list=await api.workspaces();
+    if(request!==workspaceRequest)return;
+    workspaces.value=list;
+    if(!list.includes(proofWorkspace.value))proofWorkspace.value=list.find(x=>x.includes("antt"))??list[0]??"";
+    if(!list.includes(workspace.value))workspace.value=list[0]??"";
+  }catch(e){if(request===workspaceRequest)failure.value=e instanceof Error?e.message:String(e)}
+}
 async function load() {
   loading.value=true; failure.value='';
   try {
-    const [h,a,w,j,e]=await Promise.all([api.health(),api.adapters(),api.workspaces(),api.jobs(),api.engine()]);
-    health.value=h; adapters.value=a; workspaces.value=w; jobs.value=j; engine.value=e; if(!w.includes(proofWorkspace.value))proofWorkspace.value=w.find(x=>x.includes("antt"))??w[0]??"";
-    if(!w.includes(workspace.value)) workspace.value=w[0]??'';
+    const [h,a,j,e]=await Promise.all([api.health(),api.adapters(),api.jobs(),api.engine(),refreshProjects()]);
+    health.value=h; adapters.value=a; jobs.value=j; engine.value=e;
     if(!a.some(x=>x.id===adapter.value)) adapter.value=a.find(x=>x.id==='node-test')?.id??a[0]?.id??'';
     if(!j.some(x=>x.id===selectedId.value)) selectedId.value=j[0]?.id??'';
   } catch(e) { failure.value=e instanceof Error?e.message:String(e); health.value=null }
@@ -132,7 +143,7 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
         </div>
       </section>
       <RattleProof :workspaces="workspaces" @availability="rattleReady=$event" />
-      <WorkspaceEditor :workspaces="workspaces" @refresh-projects="load" />
+      <WorkspaceEditor :workspaces="workspaces" @refresh-projects="refreshProjects" />
       <footer>Rattle Studio VN · Research preview · <span>Test PASS không đồng nghĩa Formal Proof.</span></footer>
     </main>
   </div>

@@ -49,3 +49,33 @@ test('real project and file, two tabs preserve saved revision and stale draft',a
   await expect(other.getByTestId('editor-history').locator('li')).toHaveCount(2);
   await other.screenshot({path:testInfo.outputPath('workspace-history.png'),fullPage:true});
 });
+
+test('delayed real initial workspace response cannot overwrite newly created project',async({page},testInfo)=>{
+  const name='editor-race-'+Date.now().toString(36)+'-'+testInfo.retry;
+  let release!:()=>void, captured!:()=>void, delivered!:()=>void;
+  const gate=new Promise<void>(r=>{release=r});
+  const firstCaptured=new Promise<void>(r=>{captured=r});
+  const firstDelivered=new Promise<void>(r=>{delivered=r});
+  let first=true;
+  await page.route('**/api/workspaces',async route=>{
+    if(!first){await route.continue();return}
+    first=false;
+    const old=await route.fetch(); // Real API response before project creation.
+    captured();
+    await gate;
+    await route.fulfill({response:old});
+    delivered();
+  });
+  try{
+    await page.goto('/');
+    await firstCaptured;
+    await page.getByLabel('Tạo dự án trống').fill(name);
+    await page.getByRole('button',{name:'Tạo dự án',exact:true}).click();
+    await expect(page.locator('#editor-workspace')).toHaveValue(name);
+    release();
+    await firstDelivered;
+    await expect(page.locator('#editor-workspace')).toHaveValue(name);
+    await expect(page.locator('#editor-workspace option').filter({hasText:name})).toHaveCount(1);
+    await expect(page.getByRole('button',{name:'Tạo dự án',exact:true})).toBeDisabled();
+  }finally{release()}
+});
