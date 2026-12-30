@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib import request, error, parse
 
 ROOT = Path(__file__).resolve().parents[1]
-DLL = ROOT / "src/RattleStudio.Api/bin/Release/net8.0/RattleStudio.Api.dll"
+DLL = ROOT / "src/RattleStudio.Api/bin/Release/net10.0/RattleStudio.Api.dll"
 opener = request.build_opener(request.ProxyHandler({}))
 passed = 0
 

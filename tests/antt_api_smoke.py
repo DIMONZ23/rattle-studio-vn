@@ -3,7 +3,7 @@ import json, os, socket, subprocess, tempfile, time, urllib.error, urllib.reques
 from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]
-binary=root/"src/RattleStudio.Api/bin/Release/net8.0/RattleStudio.Api.dll"
+binary=root/"src/RattleStudio.Api/bin/Release/net10.0/RattleStudio.Api.dll"
 if not os.environ.get("RATTLE_STUDIO_ANTT_EXECUTABLE"):
     raise SystemExit("Configure RATTLE_STUDIO_ANTT_EXECUTABLE; no simulated proof.")
 with socket.socket() as s:

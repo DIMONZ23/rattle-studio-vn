@@ -5,7 +5,7 @@ from urllib import request, error
 
 ROOT=Path(__file__).resolve().parents[1]
 FIXTURE=ROOT/"tests/fixtures/framework-java"
-DLL=ROOT/"src/RattleStudio.Api/bin/Release/net8.0/RattleStudio.Api.dll"
+DLL=ROOT/"src/RattleStudio.Api/bin/Release/net10.0/RattleStudio.Api.dll"
 opener=request.build_opener(request.ProxyHandler({}))
 if not os.getenv("RATTLE_STUDIO_MAVEN_HOME") or not os.getenv("RATTLE_STUDIO_MAVEN_REPOSITORY"):
     raise RuntimeError("Configure isolated Maven home and repository for this test")
