@@ -61,6 +61,7 @@ var cases = new List<(string Name, Func<Task> Check)>
 cases.AddRange(Module02Tests.Cases());
 cases.AddRange(Module03Tests.Cases());
 cases.AddRange(WorkspaceEditorTests.Cases());
+cases.AddRange(StructuredAdapterTests.Cases());
 int failed = 0;
 foreach (var (name, check) in cases)
 {

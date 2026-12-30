@@ -7,7 +7,7 @@ const workspace=ref(''), adapter=ref(''), selectedId=ref(''), logTab=ref<'output
 const failure=ref(''), busy=ref(false), loading=ref(true);
 let timer:ReturnType<typeof setInterval>|undefined;
 let polling=false;
-const labels:Record<string,string>={'node-test':'Node.js · Built-in Test','dotnet-test':'.NET · VSTest','python-unittest':'Python · unittest'};
+const labels:Record<string,string>={'cypress-e2e':'Cypress · E2E','vitest':'Vue / Vitest','maven-test':'Java · Maven / JUnit','node-test':'Node.js · Built-in Test','dotnet-test':'.NET · VSTest','python-unittest':'Python · unittest'};
 const statusLabels:Record<string,string>={Queued:'Đang chờ',Running:'Đang chạy',Passed:'Đạt',Failed:'Không đạt',Incomplete:'Chưa hoàn tất',NoEvidence:'Thiếu bằng chứng',Blocked:'Bị chặn',Cancelled:'Đã hủy',TimedOut:'Hết thời gian',Finished:'Hoàn tất'};
 const jobStatus=(j:Job)=>j.assessment?.status??j.phase;
 const label=(j:Job)=>statusLabels[jobStatus(j)]??jobStatus(j);

@@ -10,13 +10,16 @@ var catalog = new WorkspaceCatalog(workspaceRoot);
 var portValue = Environment.GetEnvironmentVariable("RATTLE_STUDIO_PORT") ?? "7215";
 if (!int.TryParse(portValue, out var port) || port < 1024 || port > 65535)
     throw new InvalidOperationException("RATTLE_STUDIO_PORT must be between 1024 and 65535.");
+var timeoutValue=Environment.GetEnvironmentVariable("RATTLE_STUDIO_TEST_TIMEOUT_SECONDS")??"120";
+if(!int.TryParse(timeoutValue,out var timeoutSeconds)||timeoutSeconds<30||timeoutSeconds>1800)
+    throw new InvalidOperationException("RATTLE_STUDIO_TEST_TIMEOUT_SECONDS must be between 30 and 1800.");
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
 builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(catalog);
 builder.Services.AddSingleton<WorkspaceEditor>();
 builder.Services.AddSingleton<FrameworkAdapters>();
-builder.Services.AddSingleton(sp => new JobScheduler(sp.GetRequiredService<WorkspaceCatalog>(),historyStore:new JobHistoryStore(workspaceRoot)));
+builder.Services.AddSingleton(sp => new JobScheduler(sp.GetRequiredService<WorkspaceCatalog>(),timeout:TimeSpan.FromSeconds(timeoutSeconds),historyStore:new JobHistoryStore(workspaceRoot)));
 var app = builder.Build();
 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 var tokenBytes = Encoding.ASCII.GetBytes(token);

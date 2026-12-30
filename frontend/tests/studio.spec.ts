@@ -29,3 +29,14 @@ test('real process cancellation from Studio UI',async({page},testInfo)=>{
   await expect(page.getByTestId('job-status')).toHaveText('Đã hủy',{timeout:15000});
   await page.screenshot({path:testInfo.outputPath('studio-cancelled.png'),fullPage:true});
 });
+test('framework adapter selection and unavailable runner remain blocked',async({page},testInfo)=>{
+  await page.goto('/');
+  const select=page.getByLabel('Framework / adapter');
+  await expect(select.locator('option')).toHaveText(['Chọn adapter','Cypress · E2E','.NET · VSTest','Java · Maven / JUnit','Node.js · Built-in Test','Python · unittest','Vue / Vitest']);
+  await page.getByLabel('Workspace tin cậy').selectOption('positive');
+  await select.selectOption('vitest');
+  await page.getByRole('button',{name:'Chạy kiểm thử'}).click();
+  await expect(page.getByTestId('job-status')).toHaveText('Bị chặn',{timeout:20000});
+  await expect(page.getByTestId('job-console')).toContainText('RATTLE_FRAMEWORK_RESULT');
+  await page.screenshot({path:testInfo.outputPath('framework-blocked.png'),fullPage:true});
+});

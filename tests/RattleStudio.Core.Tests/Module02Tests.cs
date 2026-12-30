@@ -19,7 +19,7 @@ internal static class Module02Tests
         }));
         yield return ("registry rejects unknown command adapter", () => {
             var adapters = new FrameworkAdapters();
-            Equal("dotnet-test,node-test,python-unittest", string.Join(",", adapters.SupportedIds));
+            Equal("cypress-e2e,dotnet-test,maven-test,node-test,python-unittest,vitest", string.Join(",", adapters.SupportedIds));
             try { adapters.Get("exec"); } catch (ArgumentException) { return Task.CompletedTask; }
             throw new Exception("unknown adapter accepted");
         });
