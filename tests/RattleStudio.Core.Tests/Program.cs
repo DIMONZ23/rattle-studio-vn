@@ -58,6 +58,7 @@ var cases = new List<(string Name, Func<Task> Check)>
         throw new Exception("Expected rejection");
     })
 };
+cases.AddRange(Module02Tests.Cases());
 int failed = 0;
 foreach (var (name, check) in cases)
 {
