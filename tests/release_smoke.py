@@ -2,6 +2,7 @@
 import hashlib, json, os, shutil, socket, subprocess, tempfile, time, zipfile
 from pathlib import Path
 from urllib import request, error
+from urllib.parse import quote
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -46,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
     r=ps(verify,"-PackageRoot",extracted)
     check("unlisted file rejected",r.returncode!=0)
     extra.unlink()
-    install_root=root/"install"
+    install_root=root/"Bản thử Studio"
     r=ps(extracted/"Install.ps1","-InstallRoot",install_root)
     if r.returncode:print(r.stdout,r.stderr,flush=True)
     version=install_root/"versions"/manifest["version"]
@@ -61,10 +62,10 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
     check("SDK absent from restricted PATH",shutil.which("dotnet",path=restricted) is None)
     env=dict(os.environ,PATH=restricted,DOTNET_ROOT="",DOTNET_ROOT_X64="",RATTLE_STUDIO_ANTT_EXECUTABLE="",RATTLE_STUDIO_ANTT_WSL_DISTRO="",RATTLE_STUDIO_ANTT_WSL_USER="")
     class Running:
-        def __init__(self):self.port=free_port()
+        def __init__(self,runner_env=None):self.port=free_port();self.env=env if runner_env is None else runner_env
         def __enter__(self):
             self.token=None;self.log=tempfile.TemporaryFile()
-            self.process=subprocess.Popen([pwsh,"-NoProfile","-File",str(version/"Start-Studio.ps1"),"-WorkspaceRoot",str(workspace),"-Port",str(self.port)],env=env,stdout=self.log,stderr=subprocess.STDOUT)
+            self.process=subprocess.Popen([pwsh,"-NoProfile","-File",str(version/"Start-Studio.ps1"),"-WorkspaceRoot",str(workspace),"-Port",str(self.port)],env=self.env,stdout=self.log,stderr=subprocess.STDOUT)
             try:
                 for _ in range(160):
                     if self.process.poll() is not None:raise RuntimeError("launcher exited")
@@ -122,4 +123,40 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
         check("launcher restart preserves revision history",status==200 and len(history)==1)
         status,restored=server.call("/api/jobs/"+job["id"])
         check("launcher restart restores recorded blocked job",status==200 and restored["assessment"]["status"]=="Blocked")
+    # Real framework test with Vietnamese path, exact original diagnostics and no SDK.
+    node=shutil.which("node")
+    if not node:raise RuntimeError("Node runtime required for Unicode workspace smoke")
+    node_env=dict(env,PATH=restricted+os.pathsep+str(Path(node).parent))
+    with Running(node_env) as server:
+        project="Dự án mẫu"
+        check("Unicode project created under Unicode install root",server.call("/api/editor/project","POST",{"name":project})[0]==201 and (workspace/project).is_dir())
+        out="Đã tải dữ liệu mẫu"
+        err="Thiếu mục kiểm tra — 確認する"
+        def run_unicode(expected):
+            path="example.test.cjs"
+            current=server.call("/api/editor/file?workspace="+quote(project)+"&path="+path)
+            revision=current[1]["revision"] if current[0]==200 else None
+            comparison="1" if expected=="Passed" else "2"
+            source=("const {test}=require('node:test');const assert=require('node:assert/strict');"
+                "test('unicode workspace path',()=>{assert.ok(process.cwd().includes("+json.dumps(project,ensure_ascii=False)+"));"
+                "process.stdout.write("+json.dumps(out+"\n",ensure_ascii=False)+");"
+                "process.stderr.write("+json.dumps(err+"\n",ensure_ascii=False)+");"
+                "assert.equal(1,"+comparison+");});")
+            status,_=server.call("/api/editor/file","POST",{"workspace":project,"path":path,"text":source,"revision":revision})
+            if status not in (200,201):raise AssertionError("save unicode fixture")
+            assert (workspace/project/path).read_text(encoding="utf8")==source
+            status,job=server.call("/api/jobs","POST",{"workspace":project,"adapterId":"node-test"})
+            if status!=202:raise AssertionError("submit unicode fixture")
+            for _ in range(200):
+                _,result=server.call("/api/jobs/"+job["id"])
+                if result["phase"]=="Finished":break
+                time.sleep(.05)
+            else:raise AssertionError("unicode fixture timeout")
+            proc=result["process"]
+            logs=proc["standardOutput"]+"\n"+proc["standardError"]
+            check("real Unicode path Node "+expected,result["assessment"]["status"]==expected and result["assessment"]["total"]==1)
+            if not (out in logs and err in logs and not "\ufffd" in logs):print("RAW LOG",repr(logs),flush=True)
+            check("Unicode stdout/stderr sentinels preserved "+expected,out in logs and err in logs and not "\ufffd" in logs)
+        run_unicode("Passed")
+        run_unicode("Failed")
 print(f"PACKAGE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)

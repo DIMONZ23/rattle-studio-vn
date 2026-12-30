@@ -40,3 +40,16 @@ test('framework adapter selection and unavailable runner remain blocked',async({
   await expect(page.getByTestId('job-console')).toContainText('RATTLE_FRAMEWORK_RESULT');
   await page.screenshot({path:testInfo.outputPath('framework-blocked.png'),fullPage:true});
 });
+
+test('Unicode workspace path and original runner diagnostics remain readable',async({page},testInfo)=>{
+  await page.goto('/');
+  await page.getByLabel('Workspace tin cậy').selectOption('Dự án mẫu');
+  await page.getByLabel('Framework / adapter').selectOption('node-test');
+  await page.getByRole('button',{name:'Chạy kiểm thử'}).click();
+  await expect(page.getByTestId('job-status')).toHaveText('Đạt',{timeout:20000});
+  const log=page.getByTestId('job-console');
+  await expect(log).toContainText('Đã tải dữ liệu mẫu');
+  await expect(log).toContainText('Thiếu mục kiểm tra — 確認する');
+  await expect(log).not.toContainText('\ufffd');
+  await page.screenshot({path:testInfo.outputPath('studio-unicode.png'),fullPage:true});
+});

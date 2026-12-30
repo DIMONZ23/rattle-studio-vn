@@ -5,6 +5,10 @@ if (args.Length > 0 && args[0] == "--child")
     switch (args[1])
     {
         case "echo": Console.Write(args[2]); Console.Error.Write("stderr"); return 0;
+        case "utf8":
+            Console.OpenStandardOutput().Write(System.Text.Encoding.UTF8.GetBytes("Đã tải dữ liệu mẫu"));
+            Console.OpenStandardError().Write(System.Text.Encoding.UTF8.GetBytes("Thiếu mục kiểm tra — 確認する"));
+            return 0;
         case "fail": Console.Error.Write("expected failure"); return 7;
         case "large": Console.Write(new string('x', 80000)); Console.Error.Write(new string('y', 80000)); return 0;
         case "sleep": await Task.Delay(TimeSpan.FromSeconds(30)); return 0;
@@ -24,6 +28,11 @@ var cases = new List<(string Name, Func<Task> Check)>
         var input = "space ; & | $(not-a-shell) \"quoted\"";
         var r = await runner.RunAsync(Child("echo", normal, input));
         Assert(r.ProcessSucceeded && r.StandardOutput == input && r.StandardError == "stderr");
+    }),
+    ("UTF-8 child stdout and stderr are preserved", async () => {
+        var r = await runner.RunAsync(Child("utf8", normal));
+        Assert(r.ProcessSucceeded && !r.OutputTruncated && r.StandardOutput == "Đã tải dữ liệu mẫu" &&
+               r.StandardError == "Thiếu mục kiểm tra — 確認する");
     }),
     ("nonzero exit is not success", async () => {
         var r = await runner.RunAsync(Child("fail", normal));

@@ -35,6 +35,9 @@ public sealed class ProcessRunner
         {
             FileName = spec.FileName, WorkingDirectory = spec.WorkingDirectory,
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+            // Supported runners emit UTF-8; Windows console code pages (for example CP932)
+            // must not reinterpret those bytes, especially for Vietnamese/Japanese diagnostics.
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
             CreateNoWindow = true
         };
         foreach (var argument in spec.Arguments) process.StartInfo.ArgumentList.Add(argument);

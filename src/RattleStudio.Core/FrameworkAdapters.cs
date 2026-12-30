@@ -71,7 +71,7 @@ public sealed class NodeTestAdapter : TestAdapterBase
 public sealed class PythonTestAdapter : TestAdapterBase
 {
     public override string Id => "python-unittest";
-    public override ProcessSpec Plan(string workspace, TimeSpan timeout) => new(OperatingSystem.IsWindows() ? "python" : "python3", new[] { "-m", "unittest", "discover" }, workspace, timeout);
+    public override ProcessSpec Plan(string workspace, TimeSpan timeout) => new(OperatingSystem.IsWindows() ? "python" : "python3", new[] { "-X", "utf8", "-m", "unittest", "discover" }, workspace, timeout);
     protected override (int?, int?, int?, int?) ReadCounts(string output)
     {
         var total = MatchInt(output, @"^Ran (\d+) tests? in .*");
