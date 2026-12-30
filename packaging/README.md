@@ -5,6 +5,8 @@ Bộ cài self-contained cho Windows x64; không cần cài .NET SDK để mở 
 Các adapter cần runtime/dependency riêng của dự án: Node.js/npm, Python, .NET SDK,
 Cypress binary, Vitest và JDK/Maven. Formal engine chỉ được đánh dấu sẵn sàng sau khi được cấu hình và kiểm chứng.
 
+Nếu manifest.json có engineArtifact, bộ cài này tham chiếu gói engine Linux x64 riêng đã xác minh SHA-256 (compiler/AnTT/upstream pin). Đọc ENGINE-README.md và lấy đúng archive + sidecar theo thông tin manifest. Studio vẫn không tự cài WSL hoặc Bazel; không nhầm gói tham chiếu với engine nhúng sẵn.
+
 ## Mức sẵn sàng kiểm thử trên từng máy
 
 Mở được Studio không đồng nghĩa với chạy được test của mọi framework. Bộ cài chỉ chứa ứng dụng; không cài hoặc tự thay đổi dependency của workspace. Chọn adapter, chuẩn bị toolchain theo lockfile của dự án rồi chạy một test thực tế. Môi trường kiểm chứng dưới đây là PC09, không phải cam kết hỗ trợ mọi phiên bản.

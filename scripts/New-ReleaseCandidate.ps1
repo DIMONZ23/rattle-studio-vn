@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$')][string]$Version)
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$')][string]$Version,[string]$EngineArchive)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Push-Location $root
@@ -10,6 +10,13 @@ try {
     if($LASTEXITCODE -ne 0 -or $commit -notmatch '^[0-9a-f]{40}$'){throw 'Invalid git commit'}
     if(git status --porcelain){throw 'Commit all intended source changes before packaging'}
     if((dotnet --version).Trim() -notlike '10.0.4*'){throw 'Use the pinned .NET 10 SDK from global.json'}
+    $engineReference=$null
+    if($EngineArchive){
+        $resolved=(Resolve-Path -LiteralPath $EngineArchive).Path
+        $engineJson=python scripts/verify-engine-bundle.py $resolved
+        if($LASTEXITCODE -ne 0){throw 'Engine archive verification failed'}
+        $engineReference=$engineJson|ConvertFrom-Json
+    }
     $packages=Join-Path $root 'artifacts\packages'
     if(-not (Test-Path -LiteralPath $packages)){New-Item -ItemType Directory -Path $packages|Out-Null}
     $name="RattleStudioVN-$Version-win-x64"
@@ -32,10 +39,14 @@ try {
     foreach($name in @('Install.ps1','Start-Studio.ps1','Verify-Package.ps1','README.md')){
         Copy-Item -LiteralPath (Join-Path $root "packaging\$name") -Destination $package -ErrorAction Stop
     }
+    if($engineReference){
+        Copy-Item -LiteralPath (Join-Path $root 'packaging\ENGINE-README.md') -Destination $package -ErrorAction Stop
+    }
     $files=@(Get-ChildItem -LiteralPath $package -Recurse -File -Force | Sort-Object FullName | ForEach-Object {
         [ordered]@{path=$_.FullName.Substring($package.Length+1).Replace('\','/');bytes=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()}
     })
     $manifest=[ordered]@{product='Rattle Studio VN';version=$Version;commit=$commit;rid='win-x64';runtime='10.0.16';selfContained=$true;engineBundled=$false;kind='candidate';files=$files}
+    if($engineReference){$manifest["engineArtifact"]=$engineReference}
     [IO.File]::WriteAllText((Join-Path $package 'manifest.json'),($manifest|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
     & (Join-Path $package 'Verify-Package.ps1') -PackageRoot $package
     Compress-Archive -Path "$package\*" -DestinationPath $archive -CompressionLevel Optimal -ErrorAction Stop
