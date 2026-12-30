@@ -15,6 +15,9 @@ builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, p
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(catalog);
 builder.Services.AddSingleton<FrameworkAdapters>();
+builder.Services.AddSingleton(new AnTTOptions(Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_EXECUTABLE"),
+    Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_DISTRO"), Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_USER")));
+builder.Services.AddSingleton<AnTTProofEngine>();
 builder.Services.AddSingleton(sp => new JobScheduler(sp.GetRequiredService<WorkspaceCatalog>()));
 var app = builder.Build();
 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -78,6 +81,18 @@ app.MapPost("/api/jobs/{id:guid}/cancel",(Guid id,JobScheduler scheduler)=>{
     if(scheduler.Get(id) is null)return Results.NotFound();
     return scheduler.Cancel(id)?Results.Accepted($"/api/jobs/{id}"):Results.Conflict(new{error="Job is already finished"});
 });
+app.MapGet("/api/engine", async (AnTTProofEngine engine, CancellationToken ct) => Results.Ok(await engine.ProbeAsync(ct)));
+app.MapPost("/api/proofs/check", async (ProofRequest input, AnTTProofEngine engine, CancellationToken ct) => {
+    if (string.IsNullOrWhiteSpace(input.Workspace) || string.IsNullOrWhiteSpace(input.File)) return Results.BadRequest(new { error="workspace and file are required" });
+    try {
+        var result=await engine.CheckAsync(input.Workspace, input.File, ct);
+        return result.Assessment.Status==ProofStatus.Busy ? Results.Json(result,statusCode:429) : Results.Ok(result);
+    }
+    catch (ArgumentException) { return Results.BadRequest(new { error="Invalid workspace or proof file" }); }
+    catch (DirectoryNotFoundException) { return Results.BadRequest(new { error="Workspace not found" }); }
+    catch (FileNotFoundException) { return Results.BadRequest(new { error="Proof file not found" }); }
+});
 await app.RunAsync();
 
 internal sealed record SubmitJob(string Workspace, string AdapterId);
+internal sealed record ProofRequest(string Workspace, string File);

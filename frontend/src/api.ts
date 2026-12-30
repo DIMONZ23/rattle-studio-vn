@@ -1,3 +1,10 @@
+export interface EngineAvailability { anTTConfigured:boolean; anTTReady:boolean; anTTVersion:string|null; rattleCompilerReady:boolean; detail:string|null }
+export interface ProofDiagnostic { kind:string; message:string; line:number|null; column:number|null }
+export interface ProofResult {
+  assessment:{status:string; verdict:string|null; declarations:number; rejected:number; holes:number; trustClean:boolean; diagnostics:ProofDiagnostic[]; detail:string|null};
+  duration:string; exitCode:number|null; outputTruncated:boolean; engineVersion:string|null;
+  metrics:{elabMicros:number|null;kernelMicros:number|null;elabPeakBytes:number|null;kernelPeakBytes:number|null;kernelSteps:number|null}|null;
+}
 export interface Adapter { id:string; kind:string }
 export interface Assessment { status:string; total:number|null; passed:number|null; failed:number|null; skipped:number|null }
 export interface RunProcess { outcome:string; exitCode:number|null; standardOutput:string; standardError:string; outputTruncated:boolean; duration:string }
@@ -30,6 +37,8 @@ async function request<T>(path:string, method='GET', body?:unknown, retry=true):
 }
 export const api = {
   health:()=>request<Health>('/api/health'),
+  engine:()=>request<EngineAvailability>('/api/engine'),
+  checkProof:(workspace:string,file:string)=>request<ProofResult>('/api/proofs/check','POST',{workspace,file}),
   adapters:()=>request<Adapter[]>('/api/adapters'),
   workspaces:()=>request<string[]>('/api/workspaces'),
   jobs:()=>request<Job[]>('/api/jobs'),
