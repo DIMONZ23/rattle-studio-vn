@@ -28,3 +28,9 @@ Nguồn: [Microsoft .NET support policy](https://dotnet.microsoft.com/en-us/plat
 - Smoke mới: package Cypress 15.8.1 có sẵn, cache rỗng riêng không có executable. API nhận kết quả Blocked, lý do "Cypress executable not found", không có tổng/fail assertion. 2/2 kiểm tra PASS trên build nội bộ engine ở commit 39b2230; không sửa cache chính.
 - Chạy lại ZIP preview.2 đã phát hành nội bộ (dev 08477c3, SHA256 a23ce7e0fa73d1f6b1412b51f26c56078a78c58d5cc9b87d52775790a7f07b8f): 20/20 package checks PASS (19 trước + SDK thiếu báo Blocked). Không thay đổi ZIP cũ; kiểm tra lại từ commit cuối khi dựng candidate mới.
 - Vẫn chưa kiểm tra clean Windows OS, chưa xác nhận final compiler hay MTP. Không cộng các lượt chạy trùng vào tổng regression.
+
+
+## Kiểm tra Unicode đường dẫn và log trên Windows (30/12)
+- Bản preview.2 08477c3 tái hiện lỗi CP932: Node thực sự chạy thành công trong thư mục Bản thử Studio / Dự án mẫu, nhưng log UTF-8 bị biến thành ký tự sai. Đây là lỗi hiển thị log, không phải lỗi assertion hay lỗi tên thư mục.
+- ProcessRunner đặt encoding UTF-8 rõ ràng cho cả stdout/stderr; Python unittest chạy với -X utf8; Maven launcher đã có -Dfile.encoding=UTF-8. Giữ nguyên chuỗi chẩn đoán gốc; không dịch hoặc thay đổi mã nguồn Rattle, không đổi code page toàn máy.
+- Core 53/53 PASS, trong đó có child process phát byte UTF-8 riêng cho từng luồng. ZIP test nội bộ 0.2.0-test.utf8 commit 39e257157d933c5c190a224b9c3980420e5aca3f, SHA256 7819fed87acf7a853d6714ece1fa74c6cfb9336a7cc063300782e7b6ee2f01aa: **25/25** package checks PASS, gồm đường dẫn Unicode, Node PASS/FAIL và hai sentinel tiếng Việt/Nhật giữ nguyên qua API (TAP thu cả hai thành output). Không thay thế preview.2. Chrome headless kiểm tra thêm 1/1 PASS trên frontend của chính gói test, hiển thị nguyên văn hai sentinel và trạng thái Việt hóa. Kiểm tra Windows sạch và bằng final compiler vẫn chưa hoàn tất.

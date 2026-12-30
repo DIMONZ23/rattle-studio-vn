@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
                 "process.stdout.write("+json.dumps(out+"\n",ensure_ascii=False)+");"
                 "process.stderr.write("+json.dumps(err+"\n",ensure_ascii=False)+");"
                 "assert.equal(1,"+comparison+");});")
-            status,_=server.call("/api/editor/file","POST",{"workspace":project,"path":path,"text":source,"revision":revision})
+            status,_=server.call("/api/editor/file","POST" if revision is None else "PUT",{"workspace":project,"path":path,"text":source,"revision":revision})
             if status not in (200,201):raise AssertionError("save unicode fixture")
             assert (workspace/project/path).read_text(encoding="utf8")==source
             status,job=server.call("/api/jobs","POST",{"workspace":project,"adapterId":"node-test"})

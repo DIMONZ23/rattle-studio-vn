@@ -22,6 +22,8 @@ Cypress: kiểm tra bằng lệnh CLI của package đã cài trong workspace, v
 
 .NET: kiểm tra dotnet --version từ workspace, SDK trong global.json và runner mà dự án thực sự chọn. Adapter hiện dùng dotnet test theo VSTest, không tự đổi global.json để chuyển từ MTP sang VSTest. [Tài liệu dotnet test](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test).
 
+Log gốc được đọc theo UTF-8 để giữ tiếng Việt/Nhật. Với công cụ bên ngoài, cấu hình đầu ra UTF-8 theo tài liệu của công cụ; không đổi code page toàn máy. Studio không dịch đè lên log gốc.
+
 Chỉ gọi **Passed** khi đã có kết quả kiểm thử thực tế và số đếm hợp lệ. Thiếu toolchain/khởi động không thành công phải xem log và coi là chưa có kết quả test; không chuyển sang PASS hoặc kết luận assertion lỗi chỉ vì exit code khác 0. MTP, multi-module chưa hỗ trợ đầy đủ là ngoài phạm vi kiểm chứng. Test phần mềm không phải formal proof.
 
 ## Cài và mở
