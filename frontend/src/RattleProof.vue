@@ -2,10 +2,11 @@
 import {ref,watch,onMounted} from 'vue';
 import {api,type RattleAvailability,type RattleResult} from './api';
 const props=defineProps<{workspaces:string[]}>();
+const emit=defineEmits<{availability:[ready:boolean]}>();
 const engine=ref<RattleAvailability|null>(null),workspace=ref(''),result=ref<RattleResult|null>(null),busy=ref(false),err=ref('');
 const labels:Record<string,string>={CheckedLibrary:'Đã kiểm chứng thư viện',Rejected:'Proof bị từ chối',Indeterminate:'Chưa xác nhận proof',Unavailable:'Chưa cấu hình',Cancelled:'Đã hủy',TimedOut:'Hết thời gian',Busy:'Checker đang bận'};
 watch(()=>props.workspaces, w=>{if(!w.includes(workspace.value))workspace.value=w.find(x=>x.includes('rattle'))??w[0]??''},{immediate:true});
-async function probe(){try{engine.value=await api.rattleEngine()}catch(e){err.value=e instanceof Error?e.message:String(e)}}
+async function probe(){try{engine.value=await api.rattleEngine();emit('availability',engine.value.ready)}catch(e){engine.value=null;emit('availability',false);err.value=e instanceof Error?e.message:String(e)}}
 onMounted(probe);
 async function check(){
   if(busy.value||!engine.value?.ready||!workspace.value)return;

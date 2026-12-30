@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 test('real success, honest proof status',async({page},testInfo)=>{
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'Trung tâm kiểm chứng'})).toBeVisible();
-  await expect(page.getByTestId('formal-status')).toContainText('Chưa sẵn sàng');
+  await expect(page.getByTestId('formal-status')).toContainText(process.env.RATTLE_STUDIO_RATTLE_STAGE==='final'?'Đã cấu hình Rattle':'Chưa sẵn sàng',{timeout:20000});
   await page.getByLabel('Workspace tin cậy').selectOption('positive');
   await page.getByLabel('Framework / adapter').selectOption('node-test');
   await page.getByRole('button',{name:'Chạy kiểm thử'}).click();

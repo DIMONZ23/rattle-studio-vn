@@ -151,6 +151,21 @@ public sealed class RattleProofEngine(WorkspaceCatalog catalog,RattleOptions opt
         if(lines.Length!=1)throw new ArgumentException("Missing/duplicate proof evidence.");
         return JsonDocument.Parse(lines[0][prefix.Length..]);
     }
+    // Observed on the pinned upstream final compiler: a theorem action of this exact
+    // generated target, followed by a counterexample. A dependency error, timeout,
+    // compilation error or missing artifacts is never a rejection of user proof.
+    private static bool IsOwnCounterexample(string? target,string diagnostic)
+    {
+        if(target is null||!Regex.IsMatch(target,@"^//build/studio-proof-jobs/job_[A-Za-z0-9]{8}:studio_lib$",RegexOptions.CultureInvariant))
+            return false;
+        var own=target[2..target.IndexOf(':')];
+        return diagnostic.Contains("Checking the theorem of "+target+" failed: (Exit 1): rattle failed: error executing RattleTheorem command",StringComparison.Ordinal)
+            && Regex.IsMatch(diagnostic,"^error: .+ has goals that its tactic doesn't prove\\r?$",RegexOptions.Multiline|RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1))
+            && diagnostic.Contains(" --> "+own+"/",StringComparison.Ordinal)
+            && diagnostic.Contains("The hypotheses hold, and the goal fails",StringComparison.Ordinal)
+            && diagnostic.Contains("the goal does not follow.",StringComparison.Ordinal);
+    }
+
     public static RattleProofResult Assess(ProcessResult process,string compiler,string stage,string source)
     {
         if(process.Outcome==RunOutcome.Cancelled)return Empty(RattleProofStatus.Cancelled,"Cancelled.",source,null,process.Duration);
@@ -169,12 +184,17 @@ public sealed class RattleProofEngine(WorkspaceCatalog catalog,RattleOptions opt
                 return Empty(RattleProofStatus.Indeterminate,"Mismatched proof identity.",source,process.ExitCode,process.Duration);
             var theorem=Str("theoremSha");var typing=Str("typingSha");
             static bool Hash(string? s)=>s is {Length:64}&&s.All(Uri.IsHexDigit);
+            var target=Str("target");
             var status=kind=="checked"&&process.ProcessSucceeded&&Hash(theorem)&&Hash(typing)
-                ?RattleProofStatus.CheckedLibrary:RattleProofStatus.Indeterminate;
-            return new(status,"whole-library",compiler,stage,source,Str("target"),theorem,typing,Str("logPath"),
+                ?RattleProofStatus.CheckedLibrary:
+                kind=="failed"&&process.ExitCode==1&&IsOwnCounterexample(target,process.StandardError)
+                ?RattleProofStatus.Rejected:RattleProofStatus.Indeterminate;
+            return new(status,"whole-library",compiler,stage,source,target,theorem,typing,Str("logPath"),
                 process.ExitCode,process.Duration,status==RattleProofStatus.CheckedLibrary?
-                "The selected controlled library's theorem and typing were checked. This does not certify the compiler or a complete executable.":
-                "Proof was not established; inspect the checker log.\n"+process.StandardError);
+                "Thư viện đã qua kiểm chứng theorem và typing. Không chứng nhận compiler hoặc toàn bộ chương trình.":
+                status==RattleProofStatus.Rejected?
+                "Checker từ chối chứng minh theorem của thư viện; xem phản ví dụ gốc bên dưới.\n"+process.StandardError:
+                "Chưa xác nhận được proof; xem log của checker.\n"+process.StandardError);
         }
         catch(Exception ex) when(ex is JsonException or KeyNotFoundException or InvalidOperationException or ArgumentException or FormatException or OverflowException)
         {return Empty(RattleProofStatus.Indeterminate,"Missing or unrecognized checker result.\n"+process.StandardError,source,process.ExitCode,process.Duration);}

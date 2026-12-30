@@ -23,6 +23,9 @@ test "$actual" = "${expected,,}"
 if [[ "$stage" == stage2 && -e "$root/build/stage2/rattle" ]]; then
   test "$(sha256sum "$root/build/stage2/rattle" | cut -d' ' -f1)" = "$actual"
 fi
+if [[ "$stage" == final ]]; then
+  test "$actual" = "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+fi
 if [[ "$stage" == final && -e "$root/build/stage5/rattle" ]]; then
   test "$(sha256sum "$root/build/stage5/rattle" | cut -d' ' -f1)" = "$actual"
 fi
@@ -66,7 +69,7 @@ BUILD
 target="//${job#"$root/"}:studio_lib"
 cd "$root"
 set +e
-systemd-run --user --scope --unit="rattle-studio-proof-${job##*/}" -p MemoryHigh=7G -p MemoryMax=9G -p MemorySwapMax=1G -p CPUQuota=250% \
+systemd-run --user --scope --unit="rattle-studio-proof-${job##*/}" -p MemoryHigh=8G -p MemoryMax=9G -p MemorySwapMax=1G -p CPUQuota=250% \
   timeout --kill-after=30s "${limit}s" nice -n 15 "$bazel" --batch --nohome_rc --nosystem_rc --output_user_root="$cache" --host_jvm_args=-Xmx1024m \
   build --jobs=2 --local_resources=cpu=2 --local_resources=memory=6000 --define checked=off \
   --remote_cache= --remote_executor= --disk_cache= --verbose_failures --color=no --curses=no "$target" > "$job/proof.log" 2>&1
@@ -77,7 +80,7 @@ typing="$root/bazel-bin/${job#"$root/"}/studio_lib.typing"
 theorem_sha=""
 typing_sha=""
 kind=failed
-if [[ "$rc" -eq 0 && -s "$theorem" && -f "$typing" ]]; then
+if [[ "$rc" -eq 0 && -s "$theorem" && -s "$typing" ]]; then
   theorem_sha=$(sha256sum "$theorem" | cut -d' ' -f1)
   typing_sha=$(sha256sum "$typing" | cut -d' ' -f1)
   kind=checked

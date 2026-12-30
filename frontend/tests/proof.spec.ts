@@ -8,7 +8,7 @@ test('real AnTT accepted proof through Studio UI',async({page})=>{
   await page.getByLabel('Tệp proof tương đối').fill('Lib.antt');
   await page.getByRole('button',{name:'Kiểm chứng AnTT'}).click();
   await expect(page.getByTestId('proof-status')).toHaveText('Được AnTT chấp nhận',{timeout:20000});
-  await expect(page.getByTestId('formal-status')).toContainText('Chưa sẵn sàng');
+  await expect(page.getByTestId('formal-status')).toContainText(process.env.RATTLE_STUDIO_RATTLE_STAGE==='final'?'Đã cấu hình Rattle':'Chưa sẵn sàng',{timeout:20000});
 });
 test('real AnTT rejects invalid proof and displays diagnostic',async({page})=>{
   await page.goto('/');

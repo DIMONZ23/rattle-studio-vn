@@ -1,5 +1,5 @@
 # Rattle Engine – triển khai đang thực hiện
-Nhánh lớn: feature/rattle-engine, từ dev 7ca0f2b. Chưa merge dev: compiler Rattle stages 1–5 chưa hoàn tất.
+Nhánh lớn: feature/rattle-engine, từ dev 7ca0f2b. Compiler đã bootstrap đủ Stage 0–5; tích hợp Studio đang kiểm thử, chưa merge dev.
 
 ## Upstream và môi trường
 - Rattle/AnTT: anthropics/rattle, commit 3237c1496bb7566637d2bacf51c67d8c984d4e56. Giữ nguyên cú pháp .antt/.rt, bắt buộc LF.
@@ -39,3 +39,15 @@ Lệnh: scripts/benchmark-antt.py, checker stage 0, 1000 declaration identity, 5
 
 ## Còn lại
 Full bootstrap Rattle, proof Rattle code thực tế, integration compiler, benchmark compiler/verification mode, test full major module. Không merge dev khi release gate chưa đạt.
+
+
+## Kết quả bootstrap và proof Rattle thực tế — 30/12/2026
+- Pin upstream 3237c1496bb7566637d2bacf51c67d8c984d4e56 giữ nguyên, không sửa upstream.
+- Stage1 exit0, SHA256 afa2ab2610a69e38f57c0628b600283de3cd6e138a14242dfe8e93715982b764. Stage2 exit0, 133769472 bytes, SHA256 3afba12bb911d5190573d1c0f68495464d0339aaf7f8f4f2093ca90cd20c286c. Stage3 exit0, 108797104 bytes, SHA256 3766975e477db29a75ae4b765d91fe4ec3094f4bcc62986fa131cce1e2accda5, 209 objects, 7m05s.
+- Stage4 và Stage5 đều exit0 với O3 + profile chính thức; lần lượt 4m11s và 3m01s. Chính xác 209 objects ở mỗi stage. diff --recursive --brief và cmp installed binary đều exit0. SHA256 Stage4, Stage5 và build/rattle: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0. Kích thước 111869920 bytes, giảm 16,37% so với Stage2. Không chứng minh compiler; equality là kiểm tra bootstrap byte-for-byte.
+- Stage2 chạy proof 75 phút không hoàn tất (20/22, exit124), không kết luận PASS hoặc FAIL. Stage5 thử lại với action cache mới, dùng lại repository dependency cache; ngưỡng mềm 7 GiB gây reclaim cao và được điều chỉnh riêng scope lên 8 GiB, hard cap 9 GiB, swap 1 GiB, CPU 250% và WSL cap giữ nguyên.
+- Stage5 positive toàn bộ thư viện correct identity: exit0, 22/22 actions, 935 giây; theorem 1385623 bytes SHA e9210178ca9bfb37ed5bfd4de56fc1ba12727bbd15cc1b22666c532b68ca5b19 và typing 1565730 bytes SHA 6a14cd4423434885f7ad5bb950e3bbd3d41f2c7a48f8736dcd21f376a228bcf8.
+- Stage5 wrong postcondition: exit1, 11 giây (13 action cache hits từ dependency đã kiểm chứng). Checker báo error: identity has goals that its tactic doesn't prove, phản ví dụ x=1 cho result ≡ 0. Không đánh đồng lỗi startup hoặc lỗi theorem dependency với lỗi proof của thư viện.
+- Tối ưu thời gian được đo trên fixture trên, không suy ra mức tăng tốc chính xác từ Stage2 timeout. Studio không bỏ theorem, không gửi proof tới remote cache. API giới hạn snapshot src/lib.rt, src/specs/proofs/lemmas, UTF-8 LF, SHA source, không chạy BUILD của workspace. Tạo rule proved=True/proves_on_build=True. Kiểm tra output thực tế và fingerprint compiler/source, cả hai file theorem/typing có nội dung; chỉ từ chối đúng diagnostic phản ví dụ của target được tạo. Label toàn thư viện, không phải chứng nhận executable.
+- API kiểm thử probe fingerprint SHA final, bảo vệ session, path traversal, missing source: 4/4 PASS. Kết quả 2 proof HTTP chưa kết luận tại thời điểm ghi báo cáo.
+- Core 57/57, VSTest 2/2, HTTP nền tảng 17/17, Workspace 24/24, Cypress/Vitest 11/11, adapter readiness 2/2, Maven 5/5 PASS sau sửa classifier/UTF-8. Chrome proof Rattle cần chạy thực tế, package/clean OS final vẫn đang chờ.

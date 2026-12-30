@@ -20,6 +20,7 @@ const logText=computed(()=>logTab.value==='output'?selected.value?.process?.stan
 const displayTime=(value:string)=>new Date(value).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const duration=(j:Job)=>j.startedAt&&j.finishedAt?((new Date(j.finishedAt).getTime()-new Date(j.startedAt).getTime())/1000).toFixed(2)+' s':'—';
 const engine=ref<EngineAvailability|null>(null),proofWorkspace=ref(''),proofFile=ref('Lib.antt');
+const rattleReady=ref(false);
 const proofResult=ref<ProofResult|null>(null),proofTarget=ref(''),proofError=ref(''),proofBusy=ref(false);
 const proofLabels:Record<string,string>={AcceptedClean:'Được AnTT chấp nhận',AcceptedWithTrust:'Chấp nhận có giả định',Incomplete:'Proof chưa hoàn tất',Rejected:'Bị AnTT từ chối',Indeterminate:'Chưa đủ bằng chứng',Unavailable:'Checker chưa sẵn sàng',Cancelled:'Đã hủy',TimedOut:'Hết thời gian',Busy:'Checker đang bận'};
 async function checkProof(){
@@ -81,7 +82,7 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
       <header class="topbar"><div><span class="eyebrow">RATTLE STUDIO / WORKSPACE</span><h1>Trung tâm kiểm chứng</h1><p>Quản lý và theo dõi các tác vụ kiểm thử trên máy của anh.</p></div><div class="system-state"><span class="mini-dot" :class="{good:health?.status==='ready'}"></span>{{health?.status==='ready'?'API đã kết nối':'API chưa sẵn sàng'}}</div></header>
       <section id="dashboard" class="hero">
         <div><span class="eyebrow cyan">LOCAL-FIRST ENGINE</span><h2>Kiểm thử nhanh.<br />Kết quả minh bạch.</h2><p>Chạy các adapter đã cấu hình, xem trực tiếp log và kết quả. Không nhầm lẫn giữa kiểm thử và chứng minh hình thức.</p></div>
-        <div class="engine"><span class="eyebrow">FORMAL VERIFICATION</span><strong data-testid="formal-status"><span class="warning-dot"></span>{{engine?.rattleCompilerReady?'Đã cấu hình checker':health?.formalVerification==='unavailable'?'Chưa sẵn sàng':'Chưa xác nhận'}}</strong><small>Compiler Rattle đầy đủ · Chưa có xác nhận chương trình Rattle end-to-end</small></div>
+        <div class="engine"><span class="eyebrow">FORMAL VERIFICATION</span><strong data-testid="formal-status"><span class="warning-dot"></span>{{rattleReady?'Đã cấu hình Rattle':health?.formalVerification==='unavailable'?'Chưa sẵn sàng':'Chưa xác nhận'}}</strong><small>Kiểm chứng theo thư viện · Không chứng nhận toàn bộ chương trình</small></div>
       </section>
       <div class="stats"><article><span>ĐANG XỬ LÝ</span><strong>{{active}}</strong><small>Tác vụ chờ hoặc đang chạy</small></article><article><span>ĐẠT</span><strong class="green">{{passed}}</strong><small>Kiểm thử thành công</small></article><article><span>KHÔNG ĐẠT</span><strong class="red">{{failed}}</strong><small>Kiểm thử phát hiện lỗi</small></article><article><span>TỔNG TÁC VỤ</span><strong>{{jobs.length}}</strong><small>Kết quả đã ghi nhận</small></article></div>
       <section id="run" class="panel run-panel">
@@ -130,7 +131,7 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
           <small class="hint">Verdict là của tệp AnTT được chọn và phạm vi trust được báo cáo, không phải chứng minh toàn bộ ứng dụng Rattle.</small>
         </div>
       </section>
-      <RattleProof :workspaces="workspaces" />
+      <RattleProof :workspaces="workspaces" @availability="rattleReady=$event" />
       <WorkspaceEditor :workspaces="workspaces" @refresh-projects="load" />
       <footer>Rattle Studio VN · Research preview · <span>Test PASS không đồng nghĩa Formal Proof.</span></footer>
     </main>
