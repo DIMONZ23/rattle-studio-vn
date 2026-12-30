@@ -1,0 +1,6 @@
+#[total]
+pub fn identity(x: u8) -> u8
+    ensures { result ≡ 0 }
+{
+    x
+}

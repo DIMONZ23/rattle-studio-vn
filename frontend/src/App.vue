@@ -1,12 +1,14 @@
 <script setup lang="ts">
+import RattleProof from './RattleProof.vue';
 import WorkspaceEditor from './WorkspaceEditor.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { api, type Adapter, type Health, type Job } from './api';
+import { api, type Adapter, type Health, type Job, type EngineAvailability, type ProofResult } from './api';
 const health=ref<Health|null>(null), adapters=ref<Adapter[]>([]), workspaces=ref<string[]>([]), jobs=ref<Job[]>([]);
 const workspace=ref(''), adapter=ref(''), selectedId=ref(''), logTab=ref<'output'|'error'>('output');
 const failure=ref(''), busy=ref(false), loading=ref(true);
 let timer:ReturnType<typeof setInterval>|undefined;
 let polling=false;
+let workspaceRequest=0;
 const labels:Record<string,string>={'cypress-e2e':'Cypress · E2E','vitest':'Vue / Vitest','maven-test':'Java · Maven / JUnit','node-test':'Node.js · Built-in Test','dotnet-test':'.NET · VSTest','python-unittest':'Python · unittest'};
 const statusLabels:Record<string,string>={Queued:'Đang chờ',Running:'Đang chạy',Passed:'Đạt',Failed:'Không đạt',Incomplete:'Chưa hoàn tất',NoEvidence:'Thiếu bằng chứng',Blocked:'Bị chặn',Cancelled:'Đã hủy',TimedOut:'Hết thời gian',Finished:'Hoàn tất'};
 const jobStatus=(j:Job)=>j.assessment?.status??j.phase;
@@ -18,12 +20,34 @@ const failed=computed(()=>jobs.value.filter(j=>j.assessment?.status==='Failed').
 const logText=computed(()=>logTab.value==='output'?selected.value?.process?.standardOutput:selected.value?.process?.standardError);
 const displayTime=(value:string)=>new Date(value).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const duration=(j:Job)=>j.startedAt&&j.finishedAt?((new Date(j.finishedAt).getTime()-new Date(j.startedAt).getTime())/1000).toFixed(2)+' s':'—';
+const engine=ref<EngineAvailability|null>(null),proofWorkspace=ref(''),proofFile=ref('Lib.antt');
+const rattleReady=ref(false);
+const proofResult=ref<ProofResult|null>(null),proofTarget=ref(''),proofError=ref(''),proofBusy=ref(false);
+const proofLabels:Record<string,string>={AcceptedClean:'Được AnTT chấp nhận',AcceptedWithTrust:'Chấp nhận có giả định',Incomplete:'Proof chưa hoàn tất',Rejected:'Bị AnTT từ chối',Indeterminate:'Chưa đủ bằng chứng',Unavailable:'Checker chưa sẵn sàng',Cancelled:'Đã hủy',TimedOut:'Hết thời gian',Busy:'Checker đang bận'};
+async function checkProof(){
+  if(proofBusy.value||!engine.value?.anTTReady)return;
+  proofBusy.value=true; proofResult.value=null; proofError.value='';
+  const workspace=proofWorkspace.value, file=proofFile.value.trim();
+  proofTarget.value=workspace+'/'+file;
+  try{proofResult.value=await api.checkProof(workspace,file)}catch(e){proofError.value=e instanceof Error?e.message:String(e)}
+  finally{proofBusy.value=false}
+}
+async function refreshProjects() {
+  // A delayed initial list/refresh must not overwrite a newer list fetched after creation.
+  const request=++workspaceRequest;
+  try {
+    const list=await api.workspaces();
+    if(request!==workspaceRequest)return;
+    workspaces.value=list;
+    if(!list.includes(proofWorkspace.value))proofWorkspace.value=list.find(x=>x.includes("antt"))??list[0]??"";
+    if(!list.includes(workspace.value))workspace.value=list[0]??"";
+  }catch(e){if(request===workspaceRequest)failure.value=e instanceof Error?e.message:String(e)}
+}
 async function load() {
   loading.value=true; failure.value='';
   try {
-    const [h,a,w,j]=await Promise.all([api.health(),api.adapters(),api.workspaces(),api.jobs()]);
-    health.value=h; adapters.value=a; workspaces.value=w; jobs.value=j;
-    if(!w.includes(workspace.value)) workspace.value=w[0]??'';
+    const [h,a,j,e]=await Promise.all([api.health(),api.adapters(),api.jobs(),api.engine(),refreshProjects()]);
+    health.value=h; adapters.value=a; jobs.value=j; engine.value=e;
     if(!a.some(x=>x.id===adapter.value)) adapter.value=a.find(x=>x.id==='node-test')?.id??a[0]?.id??'';
     if(!j.some(x=>x.id===selectedId.value)) selectedId.value=j[0]?.id??'';
   } catch(e) { failure.value=e instanceof Error?e.message:String(e); health.value=null }
@@ -60,6 +84,8 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
       <a href="#dashboard" class="nav active"><span aria-hidden="true">◈</span> Tổng quan</a>
       <a href="#run" class="nav"><span aria-hidden="true">▷</span> Kiểm thử</a>
       <a href="#results" class="nav"><span aria-hidden="true">≡</span> Kết quả</a>
+      <a href="#proofs" class="nav"><span aria-hidden="true">⊢</span> Proof AnTT</a>
+      <a href="#rattle-proof" class="nav"><span aria-hidden="true">◇</span> Proof Rattle</a>
       <a href="#editor" class="nav"><span aria-hidden="true">✎</span> Soạn thảo</a>
       <div class="side-bottom"><div class="mini-dot" :class="{good:health?.status==='ready'}"></div><div><strong>Local workspace</strong><small>Không gửi code lên cloud</small></div></div>
     </aside>
@@ -67,7 +93,7 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
       <header class="topbar"><div><span class="eyebrow">RATTLE STUDIO / WORKSPACE</span><h1>Trung tâm kiểm chứng</h1><p>Quản lý và theo dõi các tác vụ kiểm thử trên máy của anh.</p></div><div class="system-state"><span class="mini-dot" :class="{good:health?.status==='ready'}"></span>{{health?.status==='ready'?'API đã kết nối':'API chưa sẵn sàng'}}</div></header>
       <section id="dashboard" class="hero">
         <div><span class="eyebrow cyan">LOCAL-FIRST ENGINE</span><h2>Kiểm thử nhanh.<br />Kết quả minh bạch.</h2><p>Chạy các adapter đã cấu hình, xem trực tiếp log và kết quả. Không nhầm lẫn giữa kiểm thử và chứng minh hình thức.</p></div>
-        <div class="engine"><span class="eyebrow">FORMAL VERIFICATION</span><strong data-testid="formal-status"><span class="warning-dot"></span>{{health?.formalVerification==='unavailable'?'Chưa sẵn sàng':'Chưa xác nhận'}}</strong><small>Rattle / AnTT · Chưa có chứng minh thật trong Studio</small></div>
+        <div class="engine"><span class="eyebrow">FORMAL VERIFICATION</span><strong data-testid="formal-status"><span class="warning-dot"></span>{{rattleReady?'Đã cấu hình Rattle':health?.formalVerification==='unavailable'?'Chưa sẵn sàng':'Chưa xác nhận'}}</strong><small>Kiểm chứng theo thư viện · Không chứng nhận toàn bộ chương trình</small></div>
       </section>
       <div class="stats"><article><span>ĐANG XỬ LÝ</span><strong>{{active}}</strong><small>Tác vụ chờ hoặc đang chạy</small></article><article><span>ĐẠT</span><strong class="green">{{passed}}</strong><small>Kiểm thử thành công</small></article><article><span>KHÔNG ĐẠT</span><strong class="red">{{failed}}</strong><small>Kiểm thử phát hiện lỗi</small></article><article><span>TỔNG TÁC VỤ</span><strong>{{jobs.length}}</strong><small>Kết quả đã ghi nhận</small></article></div>
       <section id="run" class="panel run-panel">
@@ -97,7 +123,27 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
           <div v-else class="empty"><strong>Chọn một tác vụ để xem kết quả.</strong><p>Thông tin kiểm thử và log sẽ hiện tại đây.</p></div>
         </div>
       </section>
-      <WorkspaceEditor :workspaces="workspaces" @refresh-projects="load" />
+      <section id="proofs" class="panel proof-panel">
+        <div class="section-heading"><div><span class="eyebrow">04 / FORMAL CHECKER</span><h2>Kiểm chứng kiểu và chứng minh AnTT</h2></div><span data-testid="antt-engine" :class="['badge',engine?.anTTReady?'passed':'blocked']">{{engine?.anTTReady?'AnTT đã kết nối':'AnTT chưa sẵn sàng'}}</span></div>
+        <p class="hint">Kiểm tra tệp <code>.antt</code> bằng checker thật, không sử dụng cache hoặc tùy chọn cho phép proof hole. Compiler Rattle đầy đủ vẫn là bước riêng.</p>
+        <p v-if="engine?.anTTVersion" class="engine-version">{{engine.anTTVersion}}</p>
+        <p v-if="proofError" role="alert" class="notice">{{proofError}}</p>
+        <div class="fields">
+          <div><label for="proof-workspace">Workspace AnTT</label><select id="proof-workspace" v-model="proofWorkspace" :disabled="proofBusy"><option value="" disabled>Chọn workspace</option><option v-for="w in workspaces" :key="w" :value="w">{{w}}</option></select></div>
+          <div><label for="proof-file">Tệp proof tương đối</label><input id="proof-file" v-model="proofFile" :disabled="proofBusy" placeholder="Lib.antt" /></div>
+          <button class="primary" @click="checkProof" :disabled="proofBusy||!engine?.anTTReady||!proofWorkspace||!proofFile">{{proofBusy?'Đang kiểm chứng…':'Kiểm chứng AnTT'}}</button>
+        </div>
+        <div v-if="proofResult" class="proof-result">
+          <div class="result-head"><div><strong>{{proofTarget}}</strong><p>Verdict: {{proofResult.assessment.verdict??'—'}} · Exit {{proofResult.exitCode??'—'}}</p></div><span data-testid="proof-status" :class="['badge',proofResult.assessment.status==='AcceptedClean'?'passed':proofResult.assessment.status==='Rejected'?'failed':'blocked']">{{proofLabels[proofResult.assessment.status]??proofResult.assessment.status}}</span></div>
+          <div class="counts"><div>Khai báo<strong>{{proofResult.assessment.declarations}}</strong></div><div>Bị từ chối<strong class="red">{{proofResult.assessment.rejected}}</strong></div><div>Hole<strong>{{proofResult.assessment.holes}}</strong></div><div>Trust<strong>{{proofResult.assessment.trustClean?'Clean':'Có giả định'}}</strong></div></div>
+          <div v-if="proofResult.metrics" class="counts proof-metrics"><div>Elaboration µs<strong>{{proofResult.metrics.elabMicros??'—'}}</strong></div><div>Kernel µs<strong>{{proofResult.metrics.kernelMicros??'—'}}</strong></div><div>Kernel steps<strong>{{proofResult.metrics.kernelSteps??'—'}}</strong></div><div>Kernel peak B<strong>{{proofResult.metrics.kernelPeakBytes??'—'}}</strong></div></div>
+          <p v-if="proofResult.assessment.detail" class="hint">{{proofResult.assessment.detail}}</p>
+          <ul v-if="proofResult.assessment.diagnostics.length" class="diagnostics"><li v-for="(d,i) in proofResult.assessment.diagnostics" :key="i"><strong>{{d.kind}} · {{d.line??'—'}}:{{d.column??'—'}}</strong><span>{{d.message}}</span></li></ul>
+          <small class="hint">Verdict là của tệp AnTT được chọn và phạm vi trust được báo cáo, không phải chứng minh toàn bộ ứng dụng Rattle.</small>
+        </div>
+      </section>
+      <RattleProof :workspaces="workspaces" @availability="rattleReady=$event" />
+      <WorkspaceEditor :workspaces="workspaces" @refresh-projects="refreshProjects" />
       <footer>Rattle Studio VN · Research preview · <span>Test PASS không đồng nghĩa Formal Proof.</span></footer>
     </main>
   </div>

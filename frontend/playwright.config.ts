@@ -17,5 +17,5 @@ export default defineConfig({
   outputDir:resolve(root,'artifacts/ui-tests'), reporter:'line',
   use:{baseURL,channel:'chrome',headless:true,viewport:{width:1440,height:1000},screenshot:'only-on-failure'},
   webServer:{command:`dotnet "${resolve(app,'RattleStudio.Api.dll')}"`,cwd:app,url:baseURL+'/api/health',reuseExistingServer:false,timeout:30000,
-    env:{RATTLE_STUDIO_WORKSPACE_ROOT:process.env.RATTLE_STUDIO_TEST_WORKSPACE!,RATTLE_STUDIO_PORT:'7228'}}
+    env:{...process.env,RATTLE_STUDIO_WORKSPACE_ROOT:process.env.RATTLE_STUDIO_TEST_WORKSPACE!,RATTLE_STUDIO_PORT:'7228'}}
 });
