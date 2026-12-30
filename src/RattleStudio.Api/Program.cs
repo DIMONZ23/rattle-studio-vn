@@ -22,6 +22,8 @@ builder.Services.AddSingleton<FrameworkAdapters>();
 builder.Services.AddSingleton(new AnTTOptions(Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_EXECUTABLE"),
     Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_DISTRO"), Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_USER")));
 builder.Services.AddSingleton<AnTTProofEngine>();
+builder.Services.AddSingleton(new RattleOptions(Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_ROOT"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_BAZEL_EXECUTABLE"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_SHA256"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_STAGE"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_BAZEL_CACHE"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_DISTRO"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_USER")));
+builder.Services.AddSingleton<RattleProofEngine>();
 builder.Services.AddSingleton(sp => new JobScheduler(sp.GetRequiredService<WorkspaceCatalog>(),timeout:TimeSpan.FromSeconds(timeoutSeconds),historyStore:new JobHistoryStore(workspaceRoot)));
 var app = builder.Build();
 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -86,7 +88,21 @@ app.MapPost("/api/jobs/{id:guid}/cancel",(Guid id,JobScheduler scheduler)=>{
     if(scheduler.Get(id) is null)return Results.NotFound();
     return scheduler.Cancel(id)?Results.Accepted($"/api/jobs/{id}"):Results.Conflict(new{error="Job is already finished"});
 });
-app.MapGet("/api/engine", async (AnTTProofEngine engine, CancellationToken ct) => Results.Ok(await engine.ProbeAsync(ct)));
+app.MapGet("/api/engine", async (AnTTProofEngine engine,RattleProofEngine rattle,CancellationToken ct) => { var a=await engine.ProbeAsync(ct); var r=await rattle.ProbeAsync(ct);return Results.Ok(a with {RattleCompilerReady=r.Ready}); });
+app.MapGet("/api/rattle/engine",async(RattleProofEngine engine,CancellationToken ct)=>Results.Ok(await engine.ProbeAsync(ct)));
+app.MapPost("/api/proofs/rattle", async (RattleRequest input,RattleProofEngine engine,CancellationToken ct)=>{
+    if(string.IsNullOrWhiteSpace(input.Workspace))return Results.BadRequest(new {error="workspace required"});
+    try {
+        var result=await engine.CheckAsync(input.Workspace,ct);
+        return result.Status==RattleProofStatus.Busy?Results.Json(result,statusCode:429):Results.Ok(result);
+    }
+    catch(ArgumentException){return Results.BadRequest(new {error="Invalid or unsupported Rattle library source; use UTF-8 LF."});}
+    catch(DirectoryNotFoundException){return Results.BadRequest(new {error="Workspace not found"});}
+    catch(FileNotFoundException){return Results.BadRequest(new {error="src/lib.rt required"});}
+    catch(IOException){return Results.Json(new {error="Source access failed"},statusCode:503);}
+    catch(UnauthorizedAccessException){return Results.StatusCode(403);}
+});
+
 app.MapPost("/api/proofs/check", async (ProofRequest input, AnTTProofEngine engine, CancellationToken ct) => {
     if (string.IsNullOrWhiteSpace(input.Workspace) || string.IsNullOrWhiteSpace(input.File)) return Results.BadRequest(new { error="workspace and file are required" });
     try {
@@ -133,3 +149,4 @@ internal sealed record EditFile(string Workspace, string Path, string Text, stri
 
 internal sealed record SubmitJob(string Workspace, string AdapterId);
 internal sealed record ProofRequest(string Workspace, string File);
+internal sealed record RattleRequest(string Workspace);
