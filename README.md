@@ -10,6 +10,6 @@ This independent project integrates with upstream Rattle/AnTT (https://github.co
 - January 5, 2027 target: reviewed `main` and release tag; report actual test results and unresolved limitations.
 
 ## Development
-.NET 8 and Node 22 are the initial local tooling. The Rattle integration requires compatible x86-64 Linux, AVX2, WSL2 or a Linux host, upstream compiler and libraries; a verified bootstrap is not yet available on this machine.
+.NET 10 (pinned SDK in global.json) and Node 22 are the development tooling. The Windows x64 self-contained Studio package opens without the .NET SDK; project test runners require their own dependencies. See packaging/README.md for the adapter readiness matrix. Rattle requires compatible x86-64 Linux, AVX2, WSL2 or a Linux host, and a separately configured and verified upstream compiler and libraries.
 See `docs/ROADMAP.md` and each module's report.
 

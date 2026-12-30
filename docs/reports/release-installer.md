@@ -21,3 +21,10 @@
 4. Candidate hiện chưa phải release cuối và không công bố thêm tag hoặc asset công khai.
 
 Nguồn: [Microsoft .NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy), [SDK 10 download](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), [GitHub CLI release create](https://cli.github.com/manual/gh_release_create).
+
+
+## Kiểm tra bổ sung mức sẵn sàng trên máy đích (30/12)
+- README bộ cài phân biệt Studio self-contained và dependency runtime/runner riêng của 6 adapter; .NET VSTest single-project được xác minh, không khẳng định MTP. Cypress package không đồng nghĩa có binary; version thử thực tế 15.8.1 + Electron 37.6.0.
+- Smoke mới: package Cypress 15.8.1 có sẵn, cache rỗng riêng không có executable. API nhận kết quả Blocked, lý do "Cypress executable not found", không có tổng/fail assertion. 2/2 kiểm tra PASS trên build nội bộ engine ở commit 39b2230; không sửa cache chính.
+- Chạy lại ZIP preview.2 đã phát hành nội bộ (dev 08477c3, SHA256 a23ce7e0fa73d1f6b1412b51f26c56078a78c58d5cc9b87d52775790a7f07b8f): 20/20 package checks PASS (19 trước + SDK thiếu báo Blocked). Không thay đổi ZIP cũ; kiểm tra lại từ commit cuối khi dựng candidate mới.
+- Vẫn chưa kiểm tra clean Windows OS, chưa xác nhận final compiler hay MTP. Không cộng các lượt chạy trùng vào tổng regression.

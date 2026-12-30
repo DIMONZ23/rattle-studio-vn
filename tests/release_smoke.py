@@ -108,6 +108,13 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
             if result["phase"]=="Finished":break
             time.sleep(.05)
         check("missing Node runtime honestly blocked",result["assessment"]["status"]=="Blocked")
+        status,dotnet_job=server.call("/api/jobs","POST",{"workspace":"demo","adapterId":"dotnet-test"})
+        if status!=202:raise AssertionError("dotnet job submission")
+        for _ in range(100):
+            _,dotnet_result=server.call("/api/jobs/"+dotnet_job["id"])
+            if dotnet_result["phase"]=="Finished":break
+            time.sleep(.05)
+        check("missing SDK does not imply VSTest readiness",dotnet_result["assessment"]["status"]=="Blocked")
     with Running() as server:
         status,read=server.call("/api/editor/file?workspace=demo&path=hello.txt")
         check("launcher restart preserves file and revision",status==200 and read["text"]=="Tiếng Việt" and read["revision"]==saved["file"]["revision"])
