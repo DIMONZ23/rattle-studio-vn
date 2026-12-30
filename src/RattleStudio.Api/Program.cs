@@ -10,7 +10,7 @@ var catalog = new WorkspaceCatalog(workspaceRoot);
 var portValue = Environment.GetEnvironmentVariable("RATTLE_STUDIO_PORT") ?? "7215";
 if (!int.TryParse(portValue, out var port) || port < 1024 || port > 65535)
     throw new InvalidOperationException("RATTLE_STUDIO_PORT must be between 1024 and 65535.");
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
 builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(catalog);
@@ -44,6 +44,8 @@ app.Use(async (context, next) => {
     }
     await next();
 });
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.MapGet("/api/health", () => Results.Ok(new { status="ready", formalVerification="unavailable" }));
 app.MapGet("/api/session", () => Results.Ok(new { token }));
 app.MapGet("/api/adapters", (FrameworkAdapters registry) => Results.Ok(registry.SupportedIds.Select(id=>new{id,kind="test"})));
