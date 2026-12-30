@@ -11,7 +11,7 @@ import urllib.request
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-API = ROOT / "src/RattleStudio.Api/bin/Release/net8.0/RattleStudio.Api.dll"
+API = ROOT / "src/RattleStudio.Api/bin/Release/net10.0/RattleStudio.Api.dll"
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 passes = []
 
