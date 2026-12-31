@@ -16,6 +16,9 @@ Rattle Studio VN là ứng dụng desktop-local có giao diện tiếng Việt c
 
 Studio phân biệt **đạt**, **không đạt**, **bị chặn**, **chưa hoàn tất**, **hết thời gian** và **đã hủy**. Test đạt không đồng nghĩa với chương trình đã được chứng minh hình thức. Compiler đã cấu hình cũng không đồng nghĩa với proof đã thành công.
 
+- [Kiểm chứng công thức toán học và bằng chứng](docs/formal-correctness.md)
+- [Báo cáo module kiểm chứng công thức](docs/reports/formal-correctness.md)
+
 ## Kiến trúc
 
     Trình duyệt (Vue 3 / Vite / TypeScript)

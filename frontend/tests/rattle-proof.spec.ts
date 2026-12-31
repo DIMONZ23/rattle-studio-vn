@@ -1,4 +1,6 @@
 import {test,expect} from '@playwright/test';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
 const configured=process.env.RATTLE_STUDIO_RATTLE_STAGE==='final'&&Boolean(process.env.RATTLE_STUDIO_RATTLE_ROOT);
 test.skip(!configured,'Real final Rattle compiler must be configured; no mock.');
 const deadline=(Number(process.env.RATTLE_STUDIO_RATTLE_TIMEOUT_SECONDS??'1800')+60)*1000;
@@ -12,7 +14,38 @@ test('real Rattle library is checked and hash evidence displayed',async({page},t
   await expect(page.getByTestId('rattle-status')).toHaveText('Đã kiểm chứng thư viện',{timeout:deadline});
   await expect(page.locator('#rattle-proof .proof-result')).toContainText(/Theorem: [0-9a-f]{64}/);
   await expect(page.locator('#rattle-proof .proof-result')).toContainText(/Typing: [0-9a-f]{64}/);
+  await expect(page.getByTestId('rattle-freshness')).toContainText('Khớp mã nguồn');
+  await expect(page.getByTestId('rattle-source-manifest')).toContainText('2');
+  const download=page.waitForEvent('download');
+  await page.getByTestId('rattle-export').click();
+  const evidence=JSON.parse(readFileSync((await (await download).path())!,'utf8'));
+  expect(evidence.schemaVersion).toBe(1);
+  expect(evidence.workspace).toBe('rattle-lib-good');
+  expect(evidence.proof.status).toBe('CheckedLibrary');
+  expect(evidence.proof.snapshot.sourceSha).toBe(evidence.proof.sourceSha);
+  expect(evidence.proof.snapshot.files.map((f:{path:string})=>f.path)).toEqual(['proofs/Lib.antt','src/lib.rt']);
+  const proofPath=resolve(process.env.RATTLE_STUDIO_TEST_WORKSPACE!,'rattle-lib-good/proofs/Lib.antt');
+  const original=readFileSync(proofPath);
+  try {
+    writeFileSync(proofPath,Buffer.concat([original,Buffer.from('\n')]));
+    await page.getByRole('button',{name:'Đối chiếu mã nguồn'}).click();
+    await expect(page.getByTestId('rattle-freshness')).toContainText('Mã nguồn đã đổi');
+    await page.screenshot({path:testInfo.outputPath('rattle-stale.png'),fullPage:true});
+  } finally {writeFileSync(proofPath,original)}
+  await page.getByRole('button',{name:'Đối chiếu mã nguồn'}).click();
+  await expect(page.getByTestId('rattle-freshness')).toContainText('Khớp mã nguồn');
+  await page.locator('#editor-workspace').selectOption('rattle-lib-good');
+  await page.locator('#editor .file-list button').filter({hasText:'proofs/Lib.antt'}).click();
+  await expect(page.getByTestId('editor-text')).toHaveValue(original.toString('utf8'));
+  await page.getByTestId('editor-text').fill(original.toString('utf8')+'\n');
+  await page.getByTestId('editor-save').click();
+  await expect(page.getByTestId('rattle-freshness')).toContainText('Mã nguồn đã đổi');
+  await page.getByTestId('editor-text').fill(original.toString('utf8'));
+  await page.getByTestId('editor-save').click();
+  await expect(page.getByTestId('rattle-freshness')).toContainText('Khớp mã nguồn');
   await page.screenshot({path:testInfo.outputPath('rattle-checked.png'),fullPage:true});
+  await page.getByLabel('Workspace Rattle').selectOption('rattle-lib-bad');
+  await expect(page.getByTestId('rattle-status')).toHaveCount(0);
 });
 test('real Rattle counterexample is rejected and original diagnostic visible',async({page},testInfo)=>{
   test.setTimeout(deadline+30000);

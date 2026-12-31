@@ -1,5 +1,7 @@
 export interface RattleAvailability {ready:boolean;compilerSha:string|null;stage:string|null;upstreamPin:string|null;detail:string|null}
-export interface RattleResult {status:string;scope:string;compilerSha:string|null;stage:string|null;sourceSha:string|null;target:string|null;theoremSha:string|null;typingSha:string|null;logPath:string|null;exitCode:number|null;duration:string;detail:string|null}
+export interface ProofSourceFile {path:string;sha256:string}
+export interface ProofSourceSnapshot {sourceSha:string;files:ProofSourceFile[]}
+export interface RattleResult {status:string;scope:string;compilerSha:string|null;stage:string|null;sourceSha:string|null;target:string|null;theoremSha:string|null;typingSha:string|null;logPath:string|null;exitCode:number|null;duration:string;detail:string|null;snapshot:ProofSourceSnapshot|null;upstreamPin:string|null}
 
 export interface EngineAvailability { anTTConfigured:boolean; anTTReady:boolean; anTTVersion:string|null; rattleCompilerReady:boolean; detail:string|null }
 export interface ProofDiagnostic { kind:string; message:string; line:number|null; column:number|null }
@@ -56,6 +58,7 @@ export const api = {
   editorCreate:(workspace:string,path:string,text:string)=>request<SaveResult>('/api/editor/file','POST',{workspace,path,text,revision:null}),
 
   rattleEngine:()=>request<RattleAvailability>('/api/rattle/engine'),
+  rattleSource:(workspace:string)=>request<ProofSourceSnapshot>('/api/rattle/source?'+editorQuery(workspace)),
   checkRattle:(workspace:string)=>request<RattleResult>('/api/proofs/rattle','POST',{workspace}),
   health:()=>request<Health>('/api/health'),
   engine:()=>request<EngineAvailability>('/api/engine'),
