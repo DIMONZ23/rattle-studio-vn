@@ -95,6 +95,45 @@ with tempfile.TemporaryDirectory(prefix="rattle-cli-") as d:
             r=cli("verify","--workspace","addition","--language","javascript","--contract",ADD,"--port",port,"--out",add_file)
             check("legacy addition also verified",status(r,0,"ReferenceProofAndRuntimeMatch") and json.loads(add_file.read_text())["identity"]["contract"]==ADD)
             check("source identity restoration replays",status(cli(*replay),0,"Matched") and evidence.read_bytes()==original)
+            # Real multi-runtime CLI and portable integrity checks.
+            interval="interval-overlap-nibble-v1"
+            batch_file=root/"batch.json"
+            args=["--workspace","interval","--contract",interval,"--port",port]
+            check("batch rejects single-language option",status(cli("batch",*args,"--language","javascript"),2,"InvalidArguments"))
+            check("batch explicit contract required",status(cli("batch","--workspace","interval","--port",port),2,"ContractRequired"))
+            check("batch creates real reference workspace",call("/api/editor/project","POST",{"name":"interval","template":"interval"})[0]==201)
+            r=cli("batch",*args,"--out",batch_file)
+            check("batch fresh actual proof and three runtime results",status(r,0,"ReferenceProofAndRuntimeMatch") and batch_file.is_file())
+            original_batch=batch_file.read_bytes();b=json.loads(original_batch)
+            def batch_digest(value):
+                return hashlib.sha256(("rattle-multi-runtime-v1\n"+value["contract"]+"\n"+"\n".join(row["evidenceId"] for row in value["runs"])).encode()).hexdigest()
+            ids={row["identity"]["language"]:row["evidenceId"] for row in b["runs"]}
+            check("batch independent composite and row digests",b["batchId"]==r[1]["batchId"]==batch_digest(b) and ids==r[1]["evidenceIds"] and len(ids)==3 and all(row["evidenceId"]==digest(row["identity"]) and row["identity"]["checkedPairs"]==65536 for row in b["runs"]))
+            check("batch artifact excludes token and local paths",set(b)=={"schemaVersion","kind","contract","batchId","runs"} and token.encode() not in original_batch and str(workspace).encode() not in original_batch and b'"target"' not in original_batch)
+            check("batch offline integrity only",status(cli("batch-inspect","--evidence",batch_file),0,"IntegrityMatchedOnly"))
+            check("single and batch envelopes are not interchangeable",status(cli("inspect","--evidence",batch_file),5,"InvalidEvidence") and status(cli("batch-inspect","--evidence",evidence),5,"InvalidEvidence"))
+            batch_replay=["batch-replay","--workspace","interval","--evidence",batch_file,"--port",port]
+            check("batch actual replay matches all three",status(cli(*batch_replay),0,"Matched") and batch_file.read_bytes()==original_batch)
+            check("batch existing file cannot be overwritten",status(cli("batch",*args,"--out",batch_file),5,"OutputNotAvailable") and batch_file.read_bytes()==original_batch)
+            bad=root/"bad-batch.json"
+            def write_bad(value):bad.write_text(json.dumps(value),encoding="utf8")
+            b["runs"].reverse();b["batchId"]=batch_digest(b);write_bad(b)
+            check("reordered runtimes rejected even with recomputed digest",status(cli("batch-inspect","--evidence",bad),5,"InvalidEvidence"))
+            b=json.loads(original_batch);b["runs"].pop();b["batchId"]=batch_digest(b);write_bad(b)
+            check("partial batch rejected even with recomputed digest",status(cli("batch-inspect","--evidence",bad),5,"InvalidEvidence"))
+            b=json.loads(original_batch);b["runs"][1]["identity"]["theoremSha"]="0"*64;b["runs"][1]["evidenceId"]=digest(b["runs"][1]["identity"]);b["batchId"]=batch_digest(b);write_bad(b)
+            check("mixed proof identities rejected despite recomputed digests",status(cli("batch-inspect","--evidence",bad),5,"InvalidEvidence"))
+            bad.write_bytes(original_batch.replace(b'"schemaVersion": 1',b'"schemaVersion": 1, "schemaVersion": 1',1))
+            check("batch duplicate key rejected",status(cli("batch-inspect","--evidence",bad),5,"InvalidEvidence"))
+            py=workspace/"interval/implementation.py";py_bytes=py.read_bytes()
+            try:
+                py.write_bytes(py_bytes+b"\n# same behavior, changed identity\n")
+                check("batch replay rejects changed source identity",status(cli(*batch_replay),3,"Different"))
+                py.write_bytes(py_bytes.replace(b"return sum(1 for x in range(16) if s1 <= x < e1 and s2 <= x < e2)",b"return 0"))
+                failed=root/"failed-batch.json";r=cli("batch",*args,"--out",failed)
+                check("batch mutant never publishes a partial artifact",status(r,3,"RuntimeMismatch") and r[1]["language"]=="python" and r[1]["counterexample"] is not None and not failed.exists() and r[1].get("batchId") is None)
+            finally:py.write_bytes(py_bytes)
+            check("batch original source restores identical result",status(cli(*batch_replay),0,"Matched"))
             print(f"CLI EVIDENCE TOTAL {passed} PASS {passed} FAIL 0",flush=True)
         finally:
             proc.terminate()

@@ -70,7 +70,7 @@ try {
     Run-Step 'interval-contract' {python tests/interval_contract_smoke.py} @{'INTERVAL CONTRACT TOTAL'=24}
     if(!(Test-Path -LiteralPath $intervalEvidence) -or (Get-Item -LiteralPath $intervalEvidence).LastWriteTimeUtc -lt $start.UtcDateTime){throw 'No fresh interval evidence'}
     Copy-Item -LiteralPath $intervalEvidence -Destination (Join-Path $out 'interval-results.json')
-    Run-Step 'cli-evidence' {python tests/cli_evidence_smoke.py} @{'CLI EVIDENCE TOTAL'=25}
+    Run-Step 'cli-evidence' {python tests/cli_evidence_smoke.py} @{'CLI EVIDENCE TOTAL'=42}
     Run-Step 'multiruntime' {python tests/multiruntime_smoke.py} @{'MULTIRUNTIME TOTAL'=14}
     Push-Location frontend
     try {
@@ -99,7 +99,7 @@ try {
         Write-Output 'Chrome E2E TOTAL 17 PASS 17 FAIL 0'
     } finally {Pop-Location}
     $total=0; foreach($group in $results){$total+=[int]$group.total}
-    if($total -ne 420){throw "Unexpected full regression total $total"}
+    if($total -ne 437){throw "Unexpected full regression total $total"}
     $complete=$true
     Write-Output "FULL REGRESSION TOTAL $total PASS $total FAIL 0"
 } finally {

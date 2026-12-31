@@ -112,13 +112,13 @@ Các bài kiểm tra tích hợp thực tế và điều kiện môi trường �
 - [Rattle Engine](docs/rattle-engine.md)
 - [Portable Toolchain Release](docs/reports/portable-toolchain-release.md)
 
-[Báo cáo nghiệm thu RC9 ngày 31/12/2026](docs/reports/multiruntime-verification.md):
+[Báo cáo nghiệm thu RC10 ngày 31/12/2026](docs/reports/cli-multiruntime.md):
 
 | Phạm vi | Kết quả |
 | --- | ---: |
-| Hồi quy đầy đủ (gồm 17 Chrome E2E) | 420/420 PASS |
-| Package Windows RC9 | 63/63 PASS |
-| Nâng cấp RC2 → RC9, restart | 16/16 PASS |
+| Hồi quy đầy đủ (gồm 17 Chrome E2E) | 437/437 PASS |
+| Package Windows RC10 | 66/66 PASS |
+| Nâng cấp RC2 → RC10, restart | 16/16 PASS |
 
 Các nhóm nghiệm thu có kiểm tra lặp lại, không cộng thành số test duy nhất. Candidate đã kiểm tra trên máy phát triển; chưa kiểm tra Windows OS sạch trên máy khác và chưa phát hành bộ cài. Chưa tuyên bố Microsoft.Testing.Platform, mọi phiên bản framework hoặc thực thi toàn bộ chương trình là đã được kiểm chứng.
 
