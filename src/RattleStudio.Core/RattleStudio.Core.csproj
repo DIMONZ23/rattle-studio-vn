@@ -14,5 +14,10 @@
     <EmbeddedResource Include="../../tests/fixtures/euclidean-good/implementation.mjs" LogicalName="Templates.division.implementation.mjs" />
     <EmbeddedResource Include="../../tests/fixtures/euclidean-good/implementation.py" LogicalName="Templates.division.implementation.py" />
     <EmbeddedResource Include="../../tests/fixtures/euclidean-good/implementation.cs" LogicalName="Templates.division.implementation.cs" />
+    <EmbeddedResource Include="../../tests/fixtures/interval-good/src/lib.rt" LogicalName="Templates.interval-model.src.lib.rt" />
+    <EmbeddedResource Include="../../tests/fixtures/interval-good/proofs/Lib.antt" LogicalName="Templates.interval-model.proofs.Lib.antt" />
+    <EmbeddedResource Include="../../tests/fixtures/interval-good/implementation.mjs" LogicalName="Templates.interval.implementation.mjs" />
+    <EmbeddedResource Include="../../tests/fixtures/interval-good/implementation.py" LogicalName="Templates.interval.implementation.py" />
+    <EmbeddedResource Include="../../tests/fixtures/interval-good/implementation.cs" LogicalName="Templates.interval.implementation.cs" />
   </ItemGroup>
 </Project>

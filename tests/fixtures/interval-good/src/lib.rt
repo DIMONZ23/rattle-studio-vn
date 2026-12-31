@@ -1,0 +1,56 @@
+#[total]
+pub fn overlap(s1: u8, e1: u8, s2: u8, e2: u8) -> u8
+    requires { s1 ≤ e1 }
+    requires { s2 ≤ e2 }
+    ensures { result ≤ e1 - s1 }
+    ensures { result ≤ e2 - s2 }
+    ensures { e1 ≤ s2 → result ≡ 0 }
+    ensures { e2 ≤ s1 → result ≡ 0 }
+    ensures { s1 ≤ s2 → e1 ≤ e2 → s2 < e1 → result ≡ e1 - s2 }
+    ensures { s1 ≤ s2 → e2 ≤ e1 → s2 < e2 → result ≡ e2 - s2 }
+    ensures { s2 ≤ s1 → e1 ≤ e2 → s1 < e1 → result ≡ e1 - s1 }
+    ensures { s2 ≤ s1 → e2 ≤ e1 → s1 < e2 → result ≡ e2 - s1 }
+{
+    let lo = if s1 < s2 { s2 } else { s1 };
+    let hi = if e1 < e2 { e1 } else { e2 };
+    if lo < hi { hi - lo } else { 0 }
+}
+
+#[total]
+pub fn overlap_packed(a: u8, b: u8) -> u8
+    requires { a / 16 ≤ a % 16 }
+    requires { b / 16 ≤ b % 16 }
+    ensures { result ≤ a % 16 - a / 16 }
+    ensures { result ≤ b % 16 - b / 16 }
+    ensures { a % 16 ≤ b / 16 → result ≡ 0 }
+    ensures { b % 16 ≤ a / 16 → result ≡ 0 }
+    ensures { a / 16 ≤ b / 16 → a % 16 ≤ b % 16 → b / 16 < a % 16 → result ≡ a % 16 - b / 16 }
+    ensures { a / 16 ≤ b / 16 → b % 16 ≤ a % 16 → b / 16 < b % 16 → result ≡ b % 16 - b / 16 }
+    ensures { b / 16 ≤ a / 16 → a % 16 ≤ b % 16 → a / 16 < a % 16 → result ≡ a % 16 - a / 16 }
+    ensures { b / 16 ≤ a / 16 → b % 16 ≤ a % 16 → a / 16 < b % 16 → result ≡ b % 16 - a / 16 }
+{
+    overlap(a / 16, a % 16, b / 16, b % 16)
+}
+
+#[total]
+pub fn symmetry(a: u8, b: u8) -> (u8, u8)
+    requires { a / 16 ≤ a % 16 }
+    requires { b / 16 ≤ b % 16 }
+    ensures { result.0 ≡ result.1 }
+{
+    (overlap_packed(a,b), overlap_packed(b,a))
+}
+
+#[total]
+pub fn witness() -> u8
+    ensures { result ≡ 3 }
+{
+    overlap_packed(0x16,0x39)
+}
+
+#[total]
+pub fn witness_touching() -> u8
+    ensures { result ≡ 0 }
+{
+    overlap_packed(0x16,0x69)
+}

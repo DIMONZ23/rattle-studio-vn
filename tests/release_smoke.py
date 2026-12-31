@@ -283,4 +283,21 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
                 code,result=installed_cli("replay","--workspace","division-demo","--evidence",cli_evidence,"--port",server.port)
                 check("packaged CLI mismatch exits nonzero",code==3 and result["status"]=="RuntimeMismatch" and result["counterexample"]["base"]==1 and result["counterexample"]["delta"]==1)
             finally:source.write_bytes(original)
+            check("installed embedded interval template",server.call("/api/editor/project","POST",{"name":"interval-demo","template":"interval"})[0]==201)
+            interval_payload={"workspace":"interval-demo","language":"javascript","contract":"interval-overlap-nibble-v1"}
+            status,interval=server.call(endpoint,"POST",interval_payload,timeout=1860)
+            check("installed interval model and runtime",status==200 and interval["status"]=="ReferenceProofAndRuntimeMatch" and interval["contract"]=="interval-overlap-nibble-v1" and interval["runtimeTest"]["checkedPairs"]==65536 and interval["runtimeTest"]["mismatches"]==0)
+            interval_file=os.environ.get("RATTLE_STUDIO_EXPECTED_INTERVAL_FILE")
+            if not interval_file:raise AssertionError("Provide fresh interval source evidence")
+            source_interval=next(item for item in json.loads(Path(interval_file).read_text(encoding="utf8")) if item.get("status")=="ReferenceProofAndRuntimeMatch" and item.get("language")=="javascript" and item.get("replayStatus")=="NotRequested")
+            interval_id=interval["evidenceId"]
+            print("Package interval evidence ID",interval_id,flush=True)
+            check("packaged interval evidence matches source",interval_id==source_interval["evidenceId"] and interval["modelProof"]["sourceSha"]==source_interval["modelProof"]["sourceSha"] and interval["runtimeTest"]["source"]==source_interval["runtimeTest"]["source"])
+            status,replay_interval=server.call(endpoint,"POST",dict(interval_payload,expectedEvidenceId=interval_id),timeout=1860)
+            check("installed fresh interval replay matches",status==200 and replay_interval["replayStatus"]=="Matched" and replay_interval["evidenceId"]==interval_id and replay_interval["modelProof"]["target"]!=interval["modelProof"]["target"])
+            interval_cli=root/"cli-interval.json"
+            code,result=installed_cli("verify","--workspace","interval-demo","--language","javascript","--contract","interval-overlap-nibble-v1","--port",server.port,"--out",interval_cli)
+            check("packaged CLI verifies interval contract",code==0 and result["status"]=="ReferenceProofAndRuntimeMatch" and result["evidenceId"]==interval_id and interval_cli.is_file())
+            code,result=installed_cli("replay","--workspace","interval-demo","--evidence",interval_cli,"--port",server.port)
+            check("packaged CLI interval replay matches",code==0 and result["status"]=="Matched" and result["evidenceId"]==interval_id)
 print(f"PACKAGE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)

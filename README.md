@@ -29,6 +29,7 @@ Studio phân biệt **đạt**, **không đạt**, **bị chặn**, **chưa hoà
 - [Hợp đồng phép chia Euclid](docs/euclidean-contract.md)
 - [Báo cáo nghiệm thu RC5 (31/12/2026)](docs/reports/euclidean-contract.md)
 - [CLI kiểm chứng và replay](docs/cli-evidence.md)
+- [Hợp đồng giao hai khoảng nửa mở](docs/interval-contract.md)
 - [Báo cáo nghiệm thu RC6](docs/reports/cli-evidence.md)
 
 ## Kiến trúc
