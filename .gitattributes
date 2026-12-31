@@ -8,3 +8,4 @@ tests/fixtures/conformance-good/implementation.* text eol=lf
 # Raw string harness text is also part of the evidence identity.
 src/RattleStudio.Core/FiniteConformanceEngine.cs text eol=lf
 tests/fixtures/euclidean-good/implementation.* text eol=lf
+tests/fixtures/interval-good/implementation.* text eol=lf

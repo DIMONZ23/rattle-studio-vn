@@ -19,7 +19,7 @@ internal static class EvidenceCli
     private static readonly JsonSerializerOptions Indented=new(){WriteIndented=true};
     private sealed record Envelope(int schemaVersion,string evidenceId,ContractEvidenceIdentity identity);
     private const string Help=
-        "--cli verify --workspace NAME --language javascript|python|csharp --contract iterative-add-u8-v1|euclidean-divrem-u8-v1 [--port 7215] [--out FILE]\n"+
+        "--cli verify --workspace NAME --language javascript|python|csharp --contract iterative-add-u8-v1|euclidean-divrem-u8-v1|interval-overlap-nibble-v1 [--port 7215] [--out FILE]\n"+
         "--cli replay --workspace NAME --evidence FILE [--port 7215]\n"+
         "--cli inspect --evidence FILE\n"+
         "Exit codes: 0 success (inspect: integrity only); 2 usage; 3 mismatch; 4 not established; 5 invalid evidence or output failure.";

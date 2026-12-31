@@ -20,11 +20,17 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
 {
     public const string ContractId="iterative-add-u8-v1";
     public const string DivisionContractId="euclidean-divrem-u8-v1";
+    public const string IntervalContractId="interval-overlap-nibble-v1";
     public static string NormalizeContract(string? contract)=>contract switch
     {
-        null or ContractId=>ContractId, DivisionContractId=>DivisionContractId,
+        null or ContractId=>ContractId, DivisionContractId=>DivisionContractId, IntervalContractId=>IntervalContractId,
         _=>throw new ArgumentException("Unsupported mathematical contract.")
     };
+    private static int? IntervalOracle(int a,int b)
+    {
+        int s1=a/16,e1=a%16,s2=b/16,e2=b%16;
+        return s1>e1||s2>e2 ? null : Math.Max(0,Math.Min(e1,e2)-Math.Max(s1,s2));
+    }
     public const int PairCount=256*256;
     private static readonly UTF8Encoding Utf8=new(false,true);
     private readonly ProcessRunner runner=new();
@@ -75,7 +81,7 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
     private static string Sha(byte[] bytes)=>Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
     public static string ReferenceModelSha(string? contract=null)
     {
-        var files=FormalTemplates.Read(NormalizeContract(contract)==DivisionContractId?"division-model":"loop");
+        var files=FormalTemplates.Read(NormalizeContract(contract) switch { DivisionContractId=>"division-model", IntervalContractId=>"interval-model", _=>"loop" });
         var manifest=string.Concat(files.OrderBy(e=>e.Key,StringComparer.Ordinal).Select(e=>Sha(e.Value)+"  "+e.Key+"\n"));
         return Sha(Utf8.GetBytes(manifest));
     }
@@ -97,6 +103,7 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
         _=SourcePath(language);
         var selected=NormalizeContract(contract);
         var division=selected==DivisionContractId;
+        var interval=selected==IntervalContractId;
         var model=ReferenceModelSha(selected);var timer=Stopwatch.StartNew();
         ConformanceSource? source=null;string? harnessSha=null;
         ConformanceResult Empty(ConformanceStatus status,string? detail,int? exit=null)=>new(status,selected,language,null,
@@ -121,6 +128,12 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
                 "javascript"=>harness.Replace("iterativeAdd","dividePacked",StringComparison.Ordinal),
                 "python"=>harness.Replace("iterative_add","divide_packed",StringComparison.Ordinal),
                 _=>harness.Replace("IterativeAdd","DividePacked",StringComparison.Ordinal)
+            };
+            if(interval)harness=language switch
+            {
+                "javascript"=>harness.Replace("iterativeAdd","overlapPacked",StringComparison.Ordinal),
+                "python"=>harness.Replace("iterative_add","overlap_packed",StringComparison.Ordinal),
+                _=>harness.Replace("IterativeAdd","OverlapPacked",StringComparison.Ordinal)
             };
             harnessSha=Sha(Utf8.GetBytes(harnessName+"\n"+harness+(language=="csharp"?"\nConformance.csproj\n"+CsProject:"")));
             File.WriteAllText(Path.Combine(stage,harnessName),harness,Utf8);
@@ -152,7 +165,7 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
                 foreach(var item in values.EnumerateArray())
                 {
                     var a=i/256;var b=i%256;
-                    int? expected=division?(b==0?null:(a/b)*256+a%b):(a+b<=255?a+b:null);
+                    int? expected=interval?IntervalOracle(a,b):division?(b==0?null:(a/b)*256+a%b):(a+b<=255?a+b:null);
                     var equal=expected is null?item.ValueKind==JsonValueKind.Null:
                         item.ValueKind==JsonValueKind.Number&&item.TryGetInt32(out var actual)&&actual==expected.Value;
                     if(!equal)

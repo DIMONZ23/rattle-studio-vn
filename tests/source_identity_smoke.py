@@ -18,6 +18,11 @@ FILES=[
     "tests/fixtures/euclidean-good/implementation.mjs",
     "tests/fixtures/euclidean-good/implementation.py",
     "tests/fixtures/euclidean-good/implementation.cs",
+    "tests/fixtures/interval-good/src/lib.rt",
+    "tests/fixtures/interval-good/proofs/Lib.antt",
+    "tests/fixtures/interval-good/implementation.mjs",
+    "tests/fixtures/interval-good/implementation.py",
+    "tests/fixtures/interval-good/implementation.cs",
 ]
 def git(*args):
     return subprocess.check_output(["git",*args],cwd=ROOT)
