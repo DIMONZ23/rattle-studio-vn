@@ -7,8 +7,11 @@ namespace RattleStudio.Core;
 
 public enum RattleProofStatus { CheckedLibrary, Rejected, Indeterminate, Unavailable, Cancelled, TimedOut, Busy }
 public sealed record RattleAvailability(bool Ready,string? CompilerSha,string? Stage,string? UpstreamPin,string? Detail);
+public sealed record ProofSourceFile(string Path,string Sha256);
+public sealed record ProofSourceSnapshot(string SourceSha,IReadOnlyList<ProofSourceFile> Files);
 public sealed record RattleProofResult(RattleProofStatus Status,string Scope,string? CompilerSha,string? Stage,string? SourceSha,
-    string? Target,string? TheoremSha,string? TypingSha,string? LogPath,int? ExitCode,TimeSpan Duration,string? Detail);
+    string? Target,string? TheoremSha,string? TypingSha,string? LogPath,int? ExitCode,TimeSpan Duration,string? Detail,
+    ProofSourceSnapshot? Snapshot=null,string? UpstreamPin=null);
 public sealed record RattleOptions(string? Root,string? Bazel,string? CompilerSha,string? Stage,string? Cache,string? Distribution,string? User)
 {
     public bool Configured => !string.IsNullOrWhiteSpace(Root)&&!string.IsNullOrWhiteSpace(Bazel)&&
@@ -58,13 +61,15 @@ public sealed class RattleProofEngine(WorkspaceCatalog catalog,RattleOptions opt
         {
             var root=catalog.Resolve(workspace);
             Directory.CreateDirectory(stage);
-            var source=Snapshot(root,stage);
+            var snapshot=Snapshot(root,stage);
+            var source=snapshot.SourceSha;
             var timeout=1800;
             var configured=Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_TIMEOUT_SECONDS");
             if(configured is not null&&(!int.TryParse(configured,out timeout)||timeout<60||timeout>7200))
                 return Empty(RattleProofStatus.Unavailable,"Proof timeout must be between 60 and 7200 seconds.");
             var result=await InvokeAsync("check",stage,source,TimeSpan.FromSeconds(timeout+45),ct,timeout);
-            return Assess(result,options.CompilerSha!,options.Stage!,source);
+            var assessment=Assess(result,options.CompilerSha!,options.Stage!,source);
+            return assessment with { Snapshot=snapshot, UpstreamPin=assessment.CompilerSha is null?null:Pin };
         }
         finally
         {
@@ -73,7 +78,9 @@ public sealed class RattleProofEngine(WorkspaceCatalog catalog,RattleOptions opt
         }
     }
 
-    private static string Snapshot(string root,string dest)
+    public ProofSourceSnapshot InspectSource(string workspace)=>Snapshot(catalog.Resolve(workspace),null);
+
+    private static ProofSourceSnapshot Snapshot(string root,string? dest)
     {
         var entries=new SortedDictionary<string,string>(StringComparer.Ordinal);
         long bytes=0;
@@ -98,8 +105,11 @@ public sealed class RattleProofEngine(WorkspaceCatalog catalog,RattleOptions opt
                 var data=new byte[(int)file.Length];file.ReadExactly(data);bytes+=data.Length;
                 var content=StrictUtf8.GetString(data);
                 if(content.Contains('\r')||content.Contains('\0')||content.StartsWith('\uFEFF'))throw new ArgumentException("Use UTF-8 without BOM and LF line endings for Rattle source.");
-                var output=Path.Combine(dest,rel.Replace('/',Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(output)!);File.WriteAllBytes(output,data);
+                if(dest is not null)
+                {
+                    var output=Path.Combine(dest,rel.Replace('/',Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(output)!);File.WriteAllBytes(output,data);
+                }
                 entries.Add(rel,Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant());
             }
         }
@@ -110,8 +120,8 @@ public sealed class RattleProofEngine(WorkspaceCatalog catalog,RattleOptions opt
         }
         if(!entries.ContainsKey("src/lib.rt"))throw new FileNotFoundException("Controlled proof requires src/lib.rt.");
         var manifest=StrictUtf8.GetBytes(string.Concat(entries.Select(e=>e.Value+"  "+e.Key+"\n")));
-        File.WriteAllBytes(Path.Combine(dest,"source.sha256"),manifest);
-        return Convert.ToHexString(SHA256.HashData(manifest)).ToLowerInvariant();
+        if(dest is not null)File.WriteAllBytes(Path.Combine(dest,"source.sha256"),manifest);
+        return new(Convert.ToHexString(SHA256.HashData(manifest)).ToLowerInvariant(),entries.Select(e=>new ProofSourceFile(e.Key,e.Value)).ToArray());
     }
 
     private async Task<ProcessResult> InvokeAsync(string mode,string? snapshot,string? source,TimeSpan timeout,CancellationToken ct,int limit=1800)

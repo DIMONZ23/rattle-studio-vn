@@ -2,7 +2,7 @@
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import { api, ApiError, type WorkspaceFile, type FileSnapshot, type FileRevision } from './api';
 const props=defineProps<{workspaces:string[]}>();
-const emit=defineEmits<{refreshProjects:[]}>();
+const emit=defineEmits<{refreshProjects:[];sourceSaved:[workspace:string]}>();
 const projectName=ref(''),pendingWorkspace=ref('');
 const workspace=ref(''), files=ref<WorkspaceFile[]>([]), path=ref(''), newPath=ref('');
 const snapshot=ref<FileSnapshot|null>(null), draft=ref(''), creating=ref(false);
@@ -60,6 +60,7 @@ async function save() {
     const result=creating.value?await api.editorCreate(workspace.value,path.value,text)
       :await api.editorSave(workspace.value,path.value,text,snapshot.value!.revision);
     snapshot.value=result.file;draft.value=result.file.text;path.value=result.file.path;creating.value=false;
+    emit('sourceSaved',workspace.value);
     message.value=result.historyRecorded?'Đã lưu vào đĩa.':'Đã lưu vào đĩa, nhưng chưa ghi được lịch sử.';
     try{files.value=await api.editorFiles(workspace.value)}catch(e){error.value=displayError(e)}
     await refreshHistory();

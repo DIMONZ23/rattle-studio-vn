@@ -1,0 +1,15 @@
+#[total]
+pub fn remaining_capacity(capacity: u8, used: u8) -> u8
+    requires { used ≤ capacity }
+    ensures { result + used ≡ capacity }
+    ensures { result ≤ capacity }
+{
+    capacity - used
+}
+
+#[total]
+pub fn bounded_sum(left: u8, right: u8) -> u8
+    ensures { result ≡ left + right }
+{
+    left + right
+}

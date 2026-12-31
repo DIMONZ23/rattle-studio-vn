@@ -90,6 +90,8 @@ app.MapPost("/api/jobs/{id:guid}/cancel",(Guid id,JobScheduler scheduler)=>{
 });
 app.MapGet("/api/engine", async (AnTTProofEngine engine,RattleProofEngine rattle,CancellationToken ct) => { var a=await engine.ProbeAsync(ct); var r=await rattle.ProbeAsync(ct);return Results.Ok(a with {RattleCompilerReady=r.Ready}); });
 app.MapGet("/api/rattle/engine",async(RattleProofEngine engine,CancellationToken ct)=>Results.Ok(await engine.ProbeAsync(ct)));
+app.MapGet("/api/rattle/source", (string workspace,RattleProofEngine engine) =>
+    EditorResult(() => Results.Ok(engine.InspectSource(workspace))));
 app.MapPost("/api/proofs/rattle", async (RattleRequest input,RattleProofEngine engine,CancellationToken ct)=>{
     if(string.IsNullOrWhiteSpace(input.Workspace))return Results.BadRequest(new {error="workspace required"});
     try {

@@ -22,6 +22,7 @@ const displayTime=(value:string)=>new Date(value).toLocaleTimeString('vi-VN',{ho
 const duration=(j:Job)=>j.startedAt&&j.finishedAt?((new Date(j.finishedAt).getTime()-new Date(j.startedAt).getTime())/1000).toFixed(2)+' s':'—';
 const engine=ref<EngineAvailability|null>(null),proofWorkspace=ref(''),proofFile=ref('Lib.antt');
 const rattleReady=ref(false);
+const changedSource=ref<{workspace:string}|null>(null);
 const proofResult=ref<ProofResult|null>(null),proofTarget=ref(''),proofError=ref(''),proofBusy=ref(false);
 const proofLabels:Record<string,string>={AcceptedClean:'Được AnTT chấp nhận',AcceptedWithTrust:'Chấp nhận có giả định',Incomplete:'Proof chưa hoàn tất',Rejected:'Bị AnTT từ chối',Indeterminate:'Chưa đủ bằng chứng',Unavailable:'Checker chưa sẵn sàng',Cancelled:'Đã hủy',TimedOut:'Hết thời gian',Busy:'Checker đang bận'};
 async function checkProof(){
@@ -142,8 +143,8 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
           <small class="hint">Verdict là của tệp AnTT được chọn và phạm vi trust được báo cáo, không phải chứng minh toàn bộ ứng dụng Rattle.</small>
         </div>
       </section>
-      <RattleProof :workspaces="workspaces" @availability="rattleReady=$event" />
-      <WorkspaceEditor :workspaces="workspaces" @refresh-projects="refreshProjects" />
+      <RattleProof :workspaces="workspaces" :changed-source="changedSource" @availability="rattleReady=$event" />
+      <WorkspaceEditor :workspaces="workspaces" @refresh-projects="refreshProjects" @source-saved="changedSource={workspace:$event}" />
       <footer>Rattle Studio VN · Research preview · <span>Test PASS không đồng nghĩa Formal Proof.</span></footer>
     </main>
   </div>
