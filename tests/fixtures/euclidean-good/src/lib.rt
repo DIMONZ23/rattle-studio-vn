@@ -1,0 +1,24 @@
+#[total]
+pub fn divide(numerator: u8, divisor: u8) -> (u8, u8)
+    requires { 0 < divisor }
+    ensures { result.0 * divisor + result.1 ≡ numerator }
+    ensures { result.1 < divisor }
+    ensures { result.0 ≡ numerator / divisor }
+    ensures { result.1 ≡ numerator % divisor }
+{
+    (numerator / divisor, numerator % divisor)
+}
+#[total]
+pub fn witness() -> (u8, u8)
+    ensures { result.0 ≡ 3 }
+    ensures { result.1 ≡ 2 }
+{
+    divide(17,5)
+}
+#[total]
+pub fn witness_boundary() -> (u8, u8)
+    ensures { result.0 ≡ 255 }
+    ensures { result.1 ≡ 0 }
+{
+    divide(255,1)
+}

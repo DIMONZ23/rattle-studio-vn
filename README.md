@@ -26,6 +26,7 @@ Studio phân biệt **đạt**, **không đạt**, **bị chặn**, **chưa hoà
 - [Báo cáo Contract Evidence Replay](docs/reports/contract-evidence-replay.md)
 - [Tái lập kiểm chứng và nghiệm thu bản đóng gói](docs/reproducible-verification.md)
 - [Báo cáo nghiệm thu RC4](docs/reports/reproducible-verification.md)
+- [Hợp đồng phép chia Euclid](docs/euclidean-contract.md)
 
 ## Kiến trúc
 

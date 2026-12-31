@@ -19,6 +19,12 @@ public sealed record ConformanceResult(ConformanceStatus Status,string Contract,
 public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
 {
     public const string ContractId="iterative-add-u8-v1";
+    public const string DivisionContractId="euclidean-divrem-u8-v1";
+    public static string NormalizeContract(string? contract)=>contract switch
+    {
+        null or ContractId=>ContractId, DivisionContractId=>DivisionContractId,
+        _=>throw new ArgumentException("Unsupported mathematical contract.")
+    };
     public const int PairCount=256*256;
     private static readonly UTF8Encoding Utf8=new(false,true);
     private readonly ProcessRunner runner=new();
@@ -67,9 +73,9 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
         _=>throw new ArgumentException("Unsupported conformance language.")
     };
     private static string Sha(byte[] bytes)=>Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-    public static string ReferenceModelSha()
+    public static string ReferenceModelSha(string? contract=null)
     {
-        var files=FormalTemplates.Read("loop");
+        var files=FormalTemplates.Read(NormalizeContract(contract)==DivisionContractId?"division-model":"loop");
         var manifest=string.Concat(files.OrderBy(e=>e.Key,StringComparer.Ordinal).Select(e=>Sha(e.Value)+"  "+e.Key+"\n"));
         return Sha(Utf8.GetBytes(manifest));
     }
@@ -86,12 +92,14 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
     }
     public ConformanceSource InspectSource(string workspace,string language)=>Snapshot(workspace,language).Source;
 
-    public async Task<ConformanceResult> CheckAsync(string workspace,string language,CancellationToken ct=default)
+    public async Task<ConformanceResult> CheckAsync(string workspace,string language,CancellationToken ct=default,string? contract=null)
     {
         _=SourcePath(language);
-        var model=ReferenceModelSha();var timer=Stopwatch.StartNew();
+        var selected=NormalizeContract(contract);
+        var division=selected==DivisionContractId;
+        var model=ReferenceModelSha(selected);var timer=Stopwatch.StartNew();
         ConformanceSource? source=null;string? harnessSha=null;
-        ConformanceResult Empty(ConformanceStatus status,string? detail,int? exit=null)=>new(status,ContractId,language,null,
+        ConformanceResult Empty(ConformanceStatus status,string? detail,int? exit=null)=>new(status,selected,language,null,
             source,harnessSha,model,PairCount,0,null,null,null,exit,timer.Elapsed,detail);
         if(!await gate.WaitAsync(0,ct))return Empty(ConformanceStatus.Busy,"A finite-domain check is already running.");
         var temp=Path.GetFullPath(Path.GetTempPath());
@@ -107,6 +115,12 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
                 "javascript"=>("run.mjs",JsHarness,"node",new[]{"run.mjs"}),
                 "python"=>("run.py",PyHarness,OperatingSystem.IsWindows()?"python":"python3",new[]{"-B","-X","utf8","run.py"}),
                 _=>("Program.cs",CsHarness,"dotnet",new[]{"bin/Release/net10.0/Conformance.dll"})
+            };
+            if(division)harness=language switch
+            {
+                "javascript"=>harness.Replace("iterativeAdd","dividePacked",StringComparison.Ordinal),
+                "python"=>harness.Replace("iterative_add","divide_packed",StringComparison.Ordinal),
+                _=>harness.Replace("IterativeAdd","DividePacked",StringComparison.Ordinal)
             };
             harnessSha=Sha(Utf8.GetBytes(harnessName+"\n"+harness+(language=="csharp"?"\nConformance.csproj\n"+CsProject:"")));
             File.WriteAllText(Path.Combine(stage,harnessName),harness,Utf8);
@@ -137,7 +151,8 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
                 int i=0,mismatch=0;ConformanceCounterexample? first=null;
                 foreach(var item in values.EnumerateArray())
                 {
-                    var a=i/256;var b=i%256;int? expected=a+b<=255?a+b:null;
+                    var a=i/256;var b=i%256;
+                    int? expected=division?(b==0?null:(a/b)*256+a%b):(a+b<=255?a+b:null);
                     var equal=expected is null?item.ValueKind==JsonValueKind.Null:
                         item.ValueKind==JsonValueKind.Number&&item.TryGetInt32(out var actual)&&actual==expected.Value;
                     if(!equal)
@@ -149,7 +164,7 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
                     i++;
                 }
                 return new(mismatch==0?ConformanceStatus.MatchedFiniteDomain:ConformanceStatus.Mismatch,
-                    ContractId,language,version,source,harnessSha,model,PairCount,i,mismatch,first,
+                    selected,language,version,source,harnessSha,model,PairCount,i,mismatch,first,
                     Sha(Utf8.GetBytes(process.StandardOutput)),process.ExitCode,timer.Elapsed,
                     "Runtime test of the finite domain, not a formal proof of this implementation.");
             }

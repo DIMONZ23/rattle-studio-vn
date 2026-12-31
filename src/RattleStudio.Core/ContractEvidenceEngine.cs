@@ -19,31 +19,33 @@ public sealed class ContractEvidenceEngine(RattleProofEngine rattle,FiniteConfor
 {
     private readonly SemaphoreSlim gate=new(1,1);
     private static readonly UTF8Encoding Utf8=new(false,true);
-    public ContractSources Inspect(string workspace,string language)
+    public ContractSources Inspect(string workspace,string language,string? contract=null)
     {
         _=FiniteConformanceEngine.SourcePath(language);
+        _=FiniteConformanceEngine.NormalizeContract(contract);
         return
         new(rattle.InspectSource(workspace).SourceSha,conformance.InspectSource(workspace,language));
     }
 
-    public async Task<ContractEvidenceResult> CheckAsync(string workspace,string language,string? expectedEvidenceId,CancellationToken ct=default)
+    public async Task<ContractEvidenceResult> CheckAsync(string workspace,string language,string? expectedEvidenceId,CancellationToken ct=default,string? contract=null)
     {
         if(expectedEvidenceId is not null&&(expectedEvidenceId.Length!=64||!expectedEvidenceId.All(Uri.IsHexDigit)))
             throw new ArgumentException("Expected evidence ID must be a SHA-256 hex digest.");
         expectedEvidenceId=expectedEvidenceId?.ToLowerInvariant();
-        var reference=FiniteConformanceEngine.ReferenceModelSha();
+        var selected=FiniteConformanceEngine.NormalizeContract(contract);
+        var reference=FiniteConformanceEngine.ReferenceModelSha(selected);
         ContractSources? before=null,after=null;RattleProofResult? proof=null;ConformanceResult? runtime=null;
         ContractEvidenceResult Result(ContractRunStatus status,string detail,string? evidenceId=null)
         {
             var replay=expectedEvidenceId is null?EvidenceReplayStatus.NotRequested:
                 evidenceId is null?EvidenceReplayStatus.NoCompleteEvidence:
                 evidenceId==expectedEvidenceId?EvidenceReplayStatus.Matched:EvidenceReplayStatus.Different;
-            return new(status,FiniteConformanceEngine.ContractId,language,reference,before,after,proof,runtime,evidenceId,replay,expectedEvidenceId,DateTimeOffset.UtcNow,detail);
+            return new(status,selected,language,reference,before,after,proof,runtime,evidenceId,replay,expectedEvidenceId,DateTimeOffset.UtcNow,detail);
         }
         if(!await gate.WaitAsync(0,ct))return Result(ContractRunStatus.Busy,"A combined contract run is already in progress.");
         try
         {
-            before=Inspect(workspace,language);
+            before=Inspect(workspace,language,selected);
             if(before.ModelSourceSha!=reference)
                 return Result(ContractRunStatus.ReferenceModelMismatch,"The current Rattle library differs from the built-in contract model; no combined claim or runtime execution.");
             proof=await rattle.CheckAsync(workspace,ct);
@@ -52,9 +54,9 @@ public sealed class ContractEvidenceEngine(RattleProofEngine rattle,FiniteConfor
             // Avoid calling a different implementation if the user edited during the proof.
             if(!TryInspect(out var between)||between!=before)
                 return Result(ContractRunStatus.SourcesChanged,"Model or implementation changed during proof; run again.");
-            runtime=await conformance.CheckAsync(workspace,language,ct);
+            runtime=await conformance.CheckAsync(workspace,language,ct,selected);
             if(!TryInspect(out after)||after!=before||(runtime.Source is not null&&runtime.Source!=before.Implementation)||
-                runtime.ModelSourceSha!=reference)
+                runtime.ModelSourceSha!=reference||runtime.Contract!=selected)
                 return Result(ContractRunStatus.SourcesChanged,"Sources no longer match both captured snapshots; run again.");
             if(runtime.Status==ConformanceStatus.Mismatch)
                 return Result(ContractRunStatus.RuntimeMismatch,"Reference model proved, but the runtime implementation has a counterexample.");
@@ -68,7 +70,7 @@ public sealed class ContractEvidenceEngine(RattleProofEngine rattle,FiniteConfor
 
         bool TryInspect(out ContractSources? sources)
         {
-            try {sources=Inspect(workspace,language);return true;}
+            try {sources=Inspect(workspace,language,selected);return true;}
             catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or ArgumentException){sources=null;return false;}
         }
     }

@@ -36,7 +36,7 @@ try {
     $dirty=[bool](git status --porcelain);if($LASTEXITCODE -ne 0){throw 'git status failed'}
     $env:DOTNET_CLI_TELEMETRY_OPTOUT='1';$env:DOTNET_GENERATE_ASPNET_CERTIFICATE='false';$env:PYTHONIOENCODING='utf-8';$env:CYPRESS_INSTALL_BINARY='0'
     foreach($name in $engineKeys){[Environment]::SetEnvironmentVariable($name,$null,'Process')}
-    Run-Step 'source-identity' {python tests/source_identity_smoke.py} @{'SOURCE IDENTITY TOTAL'=27}
+    Run-Step 'source-identity' {python tests/source_identity_smoke.py} @{'SOURCE IDENTITY TOTAL'=42}
     Run-Step 'build-api' {dotnet build src/RattleStudio.Api -c Release}
     Run-Step 'core' {dotnet run --project tests/RattleStudio.Core.Tests -c Release} @{'TOTAL'=57}
     Run-Step 'vstest' {& .\scripts\test-vstest.ps1} @{'VSTEST INTEGRATION TOTAL'=2}
@@ -60,6 +60,11 @@ try {
     Run-Step 'contract-evidence' {python tests/contract_evidence_smoke.py} @{'CONTRACT EVIDENCE TOTAL'=17}
     if(!(Test-Path -LiteralPath $evidence) -or (Get-Item -LiteralPath $evidence).LastWriteTimeUtc -lt $start.UtcDateTime){throw 'No fresh contract evidence'}
     Copy-Item -LiteralPath $evidence -Destination (Join-Path $out 'contract-evidence-results.json')
+    $divisionEvidence=Join-Path $root 'artifacts/euclidean-results.json'
+    $start=[DateTimeOffset]::UtcNow
+    Run-Step 'euclidean-contract' {python tests/euclidean_contract_smoke.py} @{'EUCLIDEAN CONTRACT TOTAL'=23}
+    if(!(Test-Path -LiteralPath $divisionEvidence) -or (Get-Item -LiteralPath $divisionEvidence).LastWriteTimeUtc -lt $start.UtcDateTime){throw 'No fresh division evidence'}
+    Copy-Item -LiteralPath $divisionEvidence -Destination (Join-Path $out 'euclidean-results.json')
     Push-Location frontend
     try {
         Run-Step 'ui-dependencies' {npm ci --no-audit --no-fund}
@@ -82,12 +87,12 @@ try {
         [IO.File]::WriteAllLines($chromeLog,[string[]]$output,$utf8)
         if($exit -ne 0){throw 'Chrome tests failed; see chrome.json'}
         $report=Get-Content -LiteralPath $chromeLog -Raw -Encoding UTF8|ConvertFrom-Json
-        if($report.stats.expected -ne 14 -or $report.stats.unexpected -ne 0 -or $report.stats.skipped -ne 0 -or $report.stats.flaky -ne 0){throw 'Chrome count differs or tests skipped/flaky'}
-        $results.Add([ordered]@{suite='Chrome E2E';passed=14;total=14})
-        Write-Output 'Chrome E2E TOTAL 14 PASS 14 FAIL 0'
+        if($report.stats.expected -ne 15 -or $report.stats.unexpected -ne 0 -or $report.stats.skipped -ne 0 -or $report.stats.flaky -ne 0){throw 'Chrome count differs or tests skipped/flaky'}
+        $results.Add([ordered]@{suite='Chrome E2E';passed=15;total=15})
+        Write-Output 'Chrome E2E TOTAL 15 PASS 15 FAIL 0'
     } finally {Pop-Location}
     $total=0; foreach($group in $results){$total+=[int]$group.total}
-    if($total -ne 301){throw "Unexpected full regression total $total"}
+    if($total -ne 340){throw "Unexpected full regression total $total"}
     $complete=$true
     Write-Output "FULL REGRESSION TOTAL $total PASS $total FAIL 0"
 } finally {

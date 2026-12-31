@@ -107,11 +107,11 @@ app.MapPost("/api/proofs/rattle", async (RattleRequest input,RattleProofEngine e
     catch(UnauthorizedAccessException){return Results.StatusCode(403);}
 });
 
-app.MapGet("/api/conformance/source", (string workspace,string language,FiniteConformanceEngine engine)=>
-    EditorResult(()=>Results.Ok(engine.InspectSource(workspace,language))));
+app.MapGet("/api/conformance/source", (string workspace,string language,string? contract,FiniteConformanceEngine engine)=>
+    EditorResult(()=>{_=FiniteConformanceEngine.NormalizeContract(contract);return Results.Ok(engine.InspectSource(workspace,language));}));
 app.MapPost("/api/conformance/check",async(ConformanceRequest input,FiniteConformanceEngine engine,CancellationToken ct)=>{
     try {
-        var result=await engine.CheckAsync(input.Workspace,input.Language,ct);
+        var result=await engine.CheckAsync(input.Workspace,input.Language,ct,input.Contract);
         return result.Status==ConformanceStatus.Busy?Results.Json(result,statusCode:429):Results.Ok(result);
     }
     catch(ArgumentException){return Results.BadRequest(new{error="Invalid conformance workspace or language"});}
@@ -120,11 +120,11 @@ app.MapPost("/api/conformance/check",async(ConformanceRequest input,FiniteConfor
     catch(IOException){return Results.Json(new{error="Source access failed"},statusCode:503);}
     catch(UnauthorizedAccessException){return Results.StatusCode(403);}
 });
-app.MapGet("/api/contracts/source",(string workspace,string language,ContractEvidenceEngine engine)=>
-    EditorResult(()=>Results.Ok(engine.Inspect(workspace,language))));
+app.MapGet("/api/contracts/source",(string workspace,string language,string? contract,ContractEvidenceEngine engine)=>
+    EditorResult(()=>Results.Ok(engine.Inspect(workspace,language,contract))));
 app.MapPost("/api/contracts/check",async(ContractEvidenceRequest input,ContractEvidenceEngine engine,CancellationToken ct)=>{
     try{
-        var result=await engine.CheckAsync(input.Workspace,input.Language,input.ExpectedEvidenceId,ct);
+        var result=await engine.CheckAsync(input.Workspace,input.Language,input.ExpectedEvidenceId,ct,input.Contract);
         return result.Status==ContractRunStatus.Busy?Results.Json(result,statusCode:429):Results.Ok(result);
     }
     catch(ArgumentException){return Results.BadRequest(new{error="Invalid contract workspace, language or evidence ID"});}
@@ -181,6 +181,6 @@ internal sealed record SubmitJob(string Workspace, string AdapterId);
 internal sealed record ProofRequest(string Workspace, string File);
 internal sealed record RattleRequest(string Workspace);
 
-internal sealed record ConformanceRequest(string Workspace,string Language);
+internal sealed record ConformanceRequest(string Workspace,string Language,string? Contract=null);
 
-internal sealed record ContractEvidenceRequest(string Workspace,string Language,string? ExpectedEvidenceId=null);
+internal sealed record ContractEvidenceRequest(string Workspace,string Language,string? ExpectedEvidenceId=null,string? Contract=null);

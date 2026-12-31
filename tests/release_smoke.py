@@ -247,4 +247,16 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
                 check("installed changed model refuses combined evidence",status==200 and bad["status"]=="ReferenceModelMismatch" and bad["evidenceId"] is None)
             finally:
                 model.write_bytes(original)
+            check("installed embedded Euclidean template",server.call("/api/editor/project","POST",{"name":"division-demo","template":"division"})[0]==201)
+            division_payload={"workspace":"division-demo","language":"javascript","contract":"euclidean-divrem-u8-v1"}
+            status,division=server.call(endpoint,"POST",division_payload,timeout=1860)
+            check("installed Euclidean model and runtime",status==200 and division["status"]=="ReferenceProofAndRuntimeMatch" and division["contract"]=="euclidean-divrem-u8-v1" and division["runtimeTest"]["checkedPairs"]==65536 and division["runtimeTest"]["mismatches"]==0)
+            division_file=os.environ.get("RATTLE_STUDIO_EXPECTED_EUCLIDEAN_FILE")
+            if not division_file:raise AssertionError("Provide fresh Euclidean source evidence")
+            source_division=next(item for item in json.loads(Path(division_file).read_text(encoding="utf8")) if item.get("status")=="ReferenceProofAndRuntimeMatch" and item.get("language")=="javascript" and item.get("replayStatus")=="NotRequested")
+            division_id=division["evidenceId"]
+            print("Package Euclidean evidence ID",division_id,flush=True)
+            check("packaged Euclidean evidence matches source",division_id==source_division["evidenceId"] and division["modelProof"]["sourceSha"]==source_division["modelProof"]["sourceSha"] and division["runtimeTest"]["source"]==source_division["runtimeTest"]["source"])
+            status,replay_division=server.call(endpoint,"POST",dict(division_payload,expectedEvidenceId=division_id),timeout=1860)
+            check("installed fresh Euclidean replay matches",status==200 and replay_division["replayStatus"]=="Matched" and replay_division["evidenceId"]==division_id and replay_division["modelProof"]["target"]!=division["modelProof"]["target"])
 print(f"PACKAGE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)
