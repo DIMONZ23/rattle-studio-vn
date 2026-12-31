@@ -54,7 +54,7 @@ API chỉ bind loopback, kiểm tra Host/Origin và session riêng. Workspace đ
 
 ### Bản Windows
 
-**Trạng thái 31/12/2026:** Mã nguồn Studio đã được công khai, bộ cài Windows và gói engine chưa được phát hành trên GitHub Releases. Trong thời gian này, sử dụng mục [Phát triển từ mã nguồn](#phát-triển-từ-mã-nguồn) để trải nghiệm. Các bước cài dưới đây áp dụng khi có bộ cài đã xác minh.
+**Tải và tái lập:** [GitHub Releases](https://github.com/DIMONZ23/rattle-studio-vn/releases) là nơi tải Windows ZIP và engine archive đã phát hành, kèm checksum. Nếu chưa có asset, sử dụng hướng dẫn phát triển từ mã nguồn phía dưới. Hai link "Source code (zip/tar.gz)" tự sinh của GitHub chỉ là snapshot nguồn, không phải bộ cài và không thay thế Git clone khi nghiệm thu. Để chạy lại gate, clone sạch tại commit đầy đủ đã được nghiệm thu; xem [quy trình bàn giao và tái lập](docs/release-handoff.md).
 
 1. Lấy bộ cài đúng phiên bản và file SHA-256 đi kèm.
 2. Giải nén vào thư mục riêng, đối chiếu checksum trước khi chạy.

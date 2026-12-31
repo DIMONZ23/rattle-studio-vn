@@ -71,11 +71,13 @@ try {
     if(!(Test-Path -LiteralPath $intervalEvidence) -or (Get-Item -LiteralPath $intervalEvidence).LastWriteTimeUtc -lt $start.UtcDateTime){throw 'No fresh interval evidence'}
     Copy-Item -LiteralPath $intervalEvidence -Destination (Join-Path $out 'interval-results.json')
     $allocationEvidence=Join-Path $root 'artifacts/allocation-results.json'
+    $start=[DateTimeOffset]::UtcNow
     Run-Step 'allocation-contract' {python tests/allocation_contract_smoke.py} @{'ALLOCATION CONTRACT TOTAL'=25}
     if(!(Test-Path -LiteralPath $allocationEvidence) -or (Get-Item -LiteralPath $allocationEvidence).LastWriteTimeUtc -lt $start.UtcDateTime){throw 'No fresh allocation evidence'}
     Copy-Item -LiteralPath $allocationEvidence -Destination (Join-Path $out 'allocation-results.json')
     Run-Step 'cli-evidence' {python tests/cli_evidence_smoke.py} @{'CLI EVIDENCE TOTAL'=71}
     Run-Step 'multiruntime' {python tests/multiruntime_smoke.py} @{'MULTIRUNTIME TOTAL'=14}
+    Run-Step 'release-handoff' {python tests/release_handoff_smoke.py} @{'RELEASE HANDOFF TOTAL'=15}
     Push-Location frontend
     try {
         Run-Step 'ui-dependencies' {npm ci --no-audit --no-fund}
@@ -103,7 +105,7 @@ try {
         Write-Output 'Chrome E2E TOTAL 19 PASS 19 FAIL 0'
     } finally {Pop-Location}
     $total=0; foreach($group in $results){$total+=[int]$group.total}
-    if($total -ne 493){throw "Unexpected full regression total $total"}
+    if($total -ne 508){throw "Unexpected full regression total $total"}
     $complete=$true
     Write-Output "FULL REGRESSION TOTAL $total PASS $total FAIL 0"
 } finally {
