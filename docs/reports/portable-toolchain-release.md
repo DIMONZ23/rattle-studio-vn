@@ -15,3 +15,7 @@ Nhánh feature/portable-toolchain-release từ dev 7786bc2 sau khi Engine đã q
 
 ## Gate còn lại
 Kết quả proof từ fresh checkout và app Windows đã cài, toàn bộ package smoke, merge/push đúng commit. Kiểm thử clean Windows OS vẫn là gate riêng (WSL checkout sạch trên PC09 không phải máy Windows sạch). Không tag latest nếu chưa đạt điều kiện.
+
+
+## Nâng cấp từ preview.2 sang preview.3 (31/12)
+12/12 PASS trên hai ZIP exact, cài riêng trong thư mục thử nghiệm Unicode. Preview.2 tạo project, lưu source/revision, chạy Node test thật; bản sao workspace nguyên vẹn. Preview.3 cài side-by-side không đổi binary cũ/dữ liệu, đọc revision, history và job/evidence cũ, lưu revision mới và chạy test mới thành công. Snapshot rollback giữ nguyên từng byte. Không kiểm tra dữ liệu live preview 7215/7216, không tự di chuyển workspace thật.

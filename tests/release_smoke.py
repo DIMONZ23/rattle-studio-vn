@@ -180,6 +180,18 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
         shutil.copytree(ROOT/"tests/fixtures/rattle-lib-good",workspace/"rattle-good")
         shutil.copytree(ROOT/"tests/fixtures/rattle-lib-bad",workspace/"rattle-bad")
         shutil.copytree(ROOT/"tests/fixtures/antt-good",workspace/"antt-good")
+        if engine_env.get("RATTLE_STUDIO_ANTT_WSL_DISTRO"):
+            distro=engine_env["RATTLE_STUDIO_ANTT_WSL_DISTRO"]
+            linux_user=engine_env["RATTLE_STUDIO_ANTT_WSL_USER"]
+            identity=subprocess.run([str(system/"System32/wsl.exe"),"-d",distro,"-u",linux_user,"--exec","/usr/bin/id","-u"],capture_output=True,timeout=20)
+            check("explicit configured WSL identity is non-root",identity.returncode==0 and identity.stdout.decode("utf8",errors="replace").strip().isdecimal() and int(identity.stdout.decode("utf8").strip())>0)
+            print("WSL acceptance",distro,linux_user,engine_env["RATTLE_STUDIO_RATTLE_ROOT"],flush=True)
+            bad_env=dict(engine_env,RATTLE_STUDIO_ANTT_WSL_DISTRO="RattleStudio-Missing-"+root.name)
+            with Running(bad_env) as server:
+                status,bad_probe=server.call("/api/rattle/engine",timeout=30)
+                check("missing configured WSL distro does not fall back",status==200 and bad_probe["ready"] is False)
+                status,bad_antt=server.call("/api/engine",timeout=30)
+                check("AnTT missing distro also not ready",status==200 and bad_antt["anTTReady"] is False)
         with Running(engine_env) as server:
             status,probe=server.call("/api/rattle/engine",timeout=30)
             check("installed app probes exact referenced compiler under Unicode path",status==200 and probe["ready"] and probe["stage"]=="final" and probe["compilerSha"]==manifest["engineArtifact"]["compilerSha256"])
