@@ -1,4 +1,6 @@
 export interface ContractSources {modelSourceSha:string;implementation:ConformanceSource}
+export interface BatchRuntimeEvidence {language:string;before:ContractSources;after:ContractSources|null;runtimeTest:ConformanceResult|null;evidenceId:string|null}
+export interface ContractBatchResult {status:string;contract:string;referenceModelSha:string;modelProof:RattleResult|null;runs:BatchRuntimeEvidence[];proofInvocations:number;duration:string;completedAt:string;detail:string}
 export interface ContractEvidenceResult {status:string;contract:string;language:string;referenceModelSha:string;before:ContractSources|null;after:ContractSources|null;modelProof:RattleResult|null;runtimeTest:ConformanceResult|null;evidenceId:string|null;replayStatus:string;expectedEvidenceId:string|null;completedAt:string;detail:string}
 export interface ConformanceSource {path:string;sha256:string}
 export interface ConformanceResult {status:string;contract:string;language:string;runtimeVersion:string|null;source:ConformanceSource|null;harnessSha:string|null;modelSourceSha:string;expectedPairs:number;checkedPairs:number;mismatches:number|null;counterexample:{base:number;delta:number;expected:number|null;actual:string}|null;outputSha:string|null;exitCode:number|null;duration:string;detail:string|null}
@@ -63,6 +65,7 @@ export const api = {
 
   contractSources:(workspace:string,language:string,contract='iterative-add-u8-v1')=>request<ContractSources>('/api/contracts/source?'+new URLSearchParams({workspace,language,contract}).toString()),
   checkContract:(workspace:string,language:string,expectedEvidenceId:string|null,contract='iterative-add-u8-v1')=>request<ContractEvidenceResult>('/api/contracts/check','POST',{workspace,language,expectedEvidenceId,contract}),
+  checkContractBatch:(workspace:string,contract:string)=>request<ContractBatchResult>('/api/contracts/batch','POST',{workspace,contract}),
   conformanceSource:(workspace:string,language:string,contract='iterative-add-u8-v1')=>request<ConformanceSource>('/api/conformance/source?'+new URLSearchParams({workspace,language,contract}).toString()),
   checkConformance:(workspace:string,language:string,contract='iterative-add-u8-v1')=>request<ConformanceResult>('/api/conformance/check','POST',{workspace,language,contract}),
   rattleEngine:()=>request<RattleAvailability>('/api/rattle/engine'),

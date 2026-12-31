@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import {ref,watch} from 'vue'
-import {api,type ContractEvidenceResult} from './api'
+import {api,type ContractEvidenceResult,type ContractBatchResult} from './api'
 const props=defineProps<{workspaces:string[];changedSource:{workspace:string}|null}>()
 const contract=ref('iterative-add-u8-v1')
 const workspace=ref(''),language=ref('javascript'),expected=ref(''),result=ref<ContractEvidenceResult|null>(null),checkedWorkspace=ref(''),busy=ref(false),error=ref('')
 const freshness=ref<'unchecked'|'matching'|'changed'|'unavailable'>('unchecked'),comparedAt=ref(''),comparing=ref(false)
+const batch=ref<ContractBatchResult|null>(null),batchFreshness=ref<'unchecked'|'matching'|'changed'|'unavailable'>('unchecked')
 let sequence=0
 const labels:Record<string,string>={ReferenceProofAndRuntimeMatch:'Proof mô hình + runtime khớp',ReferenceModelMismatch:'Mô hình đã khác hợp đồng gốc',ModelProofNotEstablished:'Chưa có proof đúng mô hình',RuntimeMismatch:'Runtime có phản ví dụ',RuntimeNotEstablished:'Runtime chưa có bằng chứng đầy đủ',SourcesChanged:'Mã nguồn thay đổi khi kiểm chứng',Busy:'Đang có lượt kiểm chứng'}
 const replayLabels:Record<string,string>={NotRequested:'Không yêu cầu replay',Matched:'Chạy lại cho cùng evidence ID',Different:'Chạy lại cho evidence ID khác',NoCompleteEvidence:'Không đủ bằng chứng để so sánh'}
 watch(()=>props.workspaces,list=>{if(!list.includes(workspace.value))workspace.value=list.find(name=>name.includes('conformance'))??list[0]??''},{immediate:true})
-watch([workspace,language,contract],()=>{sequence++;result.value=null;checkedWorkspace.value='';expected.value='';error.value='';freshness.value='unchecked';comparedAt.value='';comparing.value=false},{flush:'sync'})
+watch([workspace,language,contract],()=>{sequence++;batch.value=null;batchFreshness.value='unchecked';result.value=null;checkedWorkspace.value='';expected.value='';error.value='';freshness.value='unchecked';comparedAt.value='';comparing.value=false},{flush:'sync'})
 async function compare(){
   const captured=result.value,name=checkedWorkspace.value,lang=language.value,previous=captured?.before
   if(!captured?.evidenceId||!previous||!name||name!==workspace.value)return
@@ -21,12 +22,39 @@ async function compare(){
     comparedAt.value=new Date().toISOString()
   }catch{if(seq===sequence)freshness.value='unavailable'}finally{if(seq===sequence)comparing.value=false}
 }
-watch(()=>props.changedSource,event=>{if(event?.workspace===checkedWorkspace.value)void compare()})
+watch(()=>props.changedSource,event=>{if(event?.workspace===checkedWorkspace.value){if(batch.value)void compareBatch();else void compare()}})
+async function compareBatch(){
+  const captured=batch.value,name=checkedWorkspace.value
+  if(!captured||captured.status!=='ReferenceProofAndRuntimeMatch'||!name||name!==workspace.value)return
+  const seq=++sequence;batchFreshness.value='unchecked'
+  try{
+    const current=await Promise.all(captured.runs.map(row=>api.contractSources(name,row.language,captured.contract)))
+    if(seq!==sequence||batch.value!==captured)return
+    batchFreshness.value=captured.runs.every((row,i)=>current[i]?.modelSourceSha===row.before.modelSourceSha&&current[i]?.implementation.sha256===row.before.implementation.sha256&&current[i]?.implementation.path===row.before.implementation.path)?'matching':'changed'
+  }catch{if(seq===sequence)batchFreshness.value='unavailable'}
+}
+async function runBatch(){
+  if(busy.value||!workspace.value)return
+  const name=workspace.value,chosen=contract.value,seq=++sequence
+  busy.value=true;error.value='';result.value=null;batch.value=null;expected.value='';checkedWorkspace.value='';batchFreshness.value='unchecked'
+  try{
+    const answer=await api.checkContractBatch(name,chosen)
+    if(seq!==sequence||workspace.value!==name||contract.value!==chosen)return
+    batch.value=answer;checkedWorkspace.value=name
+    await compareBatch()
+  }catch(e){error.value=e instanceof Error?e.message:String(e)}finally{busy.value=false}
+}
+function exportBatch(){
+  if(!batch.value)return
+  const item={schemaVersion:1,evidenceType:'shared-reference-proof-runtime-batch',workspace:checkedWorkspace.value,exportedAt:new Date().toISOString(),sourceComparison:{status:batchFreshness.value},result:batch.value}
+  const url=URL.createObjectURL(new Blob([JSON.stringify(item,null,2)+'\n'],{type:'application/json'}))
+  const a=document.createElement('a');a.href=url;a.download='contract-batch-'+batch.value.contract+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
 async function run(replay=false){
   if(busy.value||!workspace.value)return
   const name=workspace.value,lang=language.value,chosen=contract.value,prior=replay?expected.value.trim():null
   if(replay&&!/^[0-9a-fA-F]{64}$/.test(prior??'')){error.value='Nhập evidence ID gồm 64 ký tự hex.';return}
-  const seq=++sequence;busy.value=true;error.value='';result.value=null;checkedWorkspace.value='';freshness.value='unchecked';comparedAt.value=''
+  const seq=++sequence;busy.value=true;error.value='';batch.value=null;batchFreshness.value='unchecked';result.value=null;checkedWorkspace.value='';freshness.value='unchecked';comparedAt.value=''
   try{
     const answer=await api.checkContract(name,lang,prior,chosen)
     if(seq!==sequence||workspace.value!==name||language.value!==lang||contract.value!==chosen)return
@@ -51,7 +79,23 @@ function exportEvidence(){
   <div class="fields"><div><label for="contract-expected">Evidence ID để chạy lại</label><input id="contract-expected" v-model="expected" :disabled="busy" placeholder="64 ký tự hex"/></div><button class="secondary" :disabled="busy||!workspace||!expected" @click="run(true)">Chạy lại và đối chiếu</button></div>
   <p class="hint" v-if="contract==='euclidean-divrem-u8-v1'">Chia Euclid: a=q×b+r, 0≤r&lt;b; runtime trả 256×q+r, b=0 trả null/None.</p>
   <p class="hint" v-if="contract==='interval-overlap-nibble-v1'">Mỗi byte chứa 2 đầu mút từ 0 đến 15. Kiểm chứng độ dài giao hai khoảng nửa mở hợp lệ; runtime trả null/None khi đầu &gt; cuối.</p>
+  <div class="fields"><button class="secondary" data-testid="contract-batch-run" :disabled="busy||!workspace" @click="runBatch">Kiểm chứng cả 3 runtime</button><span class="hint">Một proof mới cho cùng model, ba lần kiểm tra độc lập 65.536 cặp. Nếu bất kỳ nguồn hoặc kết quả không khớp, không cấp ID batch.</span></div>
   <p v-if="error" class="notice" role="alert">{{error}}</p>
+  <div v-if="batch" class="proof-result" data-testid="contract-batch-result">
+    <div class="result-head"><strong>{{checkedWorkspace}} / {{batch.contract}}</strong><span data-testid="contract-batch-status" :class="['badge',batch.status==='ReferenceProofAndRuntimeMatch'&&batchFreshness==='matching'?'passed':batch.status==='RuntimeMismatch'?'failed':'blocked']">{{labels[batch.status]??batch.status}}</span></div>
+    <p class="hint">{{batch.detail}}</p>
+    <p class="hint">Số lần gọi proof: <strong data-testid="contract-batch-proof-count">{{batch.proofInvocations}}</strong>. Tổng thời gian: {{batch.duration}}.</p>
+    <p v-if="batch.modelProof" class="hint">Rattle: {{batch.modelProof.status}} / theorem <code>{{batch.modelProof.theoremSha??'?'}}</code></p>
+    <div v-for="row in batch.runs" :key="row.language" class="proof-result" :data-testid="'contract-batch-'+row.language">
+      <strong>{{row.language}}</strong> — {{row.runtimeTest?.status??'Chưa kiểm tra'}}
+      <p v-if="row.runtimeTest" class="hint">{{row.runtimeTest.checkedPairs}} / {{row.runtimeTest.expectedPairs}} cặp; {{row.runtimeTest.mismatches??'?' }} sai lệch.</p>
+      <p v-if="row.runtimeTest?.counterexample" class="notice">a={{row.runtimeTest.counterexample.base}}, b={{row.runtimeTest.counterexample.delta}}, mong đợi {{row.runtimeTest.counterexample.expected??'null'}}, thực tế {{row.runtimeTest.counterexample.actual}}.</p>
+      <p v-if="row.evidenceId" class="hint">Evidence ID: <code data-testid="contract-batch-id">{{row.evidenceId}}</code></p>
+    </div>
+    <span v-if="batch.status==='ReferenceProofAndRuntimeMatch'" data-testid="contract-batch-freshness" :class="['badge',batchFreshness==='matching'?'passed':'blocked']">{{batchFreshness==='matching'?'Ba snapshot khớp':batchFreshness==='changed'?'Nguồn đã thay đổi':batchFreshness==='unavailable'?'Không đối chiếu được':'Chưa đối chiếu'}}</span>
+    <button v-if="batch.status==='ReferenceProofAndRuntimeMatch'" class="secondary" :disabled="busy" @click="compareBatch">Đối chiếu ba snapshot</button>
+    <button class="secondary" @click="exportBatch">Xuất JSON batch</button>
+  </div>
   <div v-if="result" class="proof-result">
     <div class="result-head"><strong>{{checkedWorkspace}} / {{result.language}} / {{result.contract}}</strong><span data-testid="contract-status" :class="['badge',result.status==='ReferenceProofAndRuntimeMatch'&&freshness==='matching'?'passed':result.status==='RuntimeMismatch'?'failed':'blocked']">{{labels[result.status]??result.status}}</span></div>
     <p class="hint">{{result.detail}}</p>

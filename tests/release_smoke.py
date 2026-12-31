@@ -301,4 +301,9 @@ with smoke_tempdir(prefix="rattle-release-") as d:
             check("packaged CLI verifies interval contract",code==0 and result["status"]=="ReferenceProofAndRuntimeMatch" and result["evidenceId"]==interval_id and interval_cli.is_file())
             code,result=installed_cli("replay","--workspace","interval-demo","--evidence",interval_cli,"--port",server.port)
             check("packaged CLI interval replay matches",code==0 and result["status"]=="Matched" and result["evidenceId"]==interval_id)
+            status,multi=server.call("/api/contracts/batch","POST",{"workspace":"interval-demo","contract":"interval-overlap-nibble-v1"},timeout=2040)
+            check("installed one fresh proof and three complete finite runtimes",status==200 and multi["status"]=="ReferenceProofAndRuntimeMatch" and multi["proofInvocations"]==1 and multi["modelProof"]["status"]=="CheckedLibrary" and [row["language"] for row in multi["runs"]]==["javascript","python","csharp"] and all(row["runtimeTest"]["checkedPairs"]==65536 and row["runtimeTest"]["mismatches"]==0 for row in multi["runs"]))
+            expected_ids={r["language"]:r["evidenceId"] for r in json.loads(Path(interval_file).read_text(encoding="utf8")) if r.get("status")=="ReferenceProofAndRuntimeMatch" and r.get("replayStatus")=="NotRequested"}
+            check("installed batch all three IDs match independent source evidence",len(expected_ids)==3 and {row["language"]:row["evidenceId"] for row in multi["runs"]}==expected_ids)
+            check("installed batch fresh target and exact runtime snapshots",multi["modelProof"]["target"] not in (interval["modelProof"]["target"],replay_interval["modelProof"]["target"]) and all(row["before"]==row["after"] and row["before"]["implementation"]==row["runtimeTest"]["source"] and row["before"]["modelSourceSha"]==multi["modelProof"]["sourceSha"] for row in multi["runs"]))
 print(f"PACKAGE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)

@@ -71,6 +71,7 @@ try {
     if(!(Test-Path -LiteralPath $intervalEvidence) -or (Get-Item -LiteralPath $intervalEvidence).LastWriteTimeUtc -lt $start.UtcDateTime){throw 'No fresh interval evidence'}
     Copy-Item -LiteralPath $intervalEvidence -Destination (Join-Path $out 'interval-results.json')
     Run-Step 'cli-evidence' {python tests/cli_evidence_smoke.py} @{'CLI EVIDENCE TOTAL'=25}
+    Run-Step 'multiruntime' {python tests/multiruntime_smoke.py} @{'MULTIRUNTIME TOTAL'=14}
     Push-Location frontend
     try {
         Run-Step 'ui-dependencies' {npm ci --no-audit --no-fund}
@@ -93,12 +94,12 @@ try {
         [IO.File]::WriteAllLines($chromeLog,[string[]]$output,$utf8)
         if($exit -ne 0){throw 'Chrome tests failed; see chrome.json'}
         $report=Get-Content -LiteralPath $chromeLog -Raw -Encoding UTF8|ConvertFrom-Json
-        if($report.stats.expected -ne 16 -or $report.stats.unexpected -ne 0 -or $report.stats.skipped -ne 0 -or $report.stats.flaky -ne 0){throw 'Chrome count differs or tests skipped/flaky'}
-        $results.Add([ordered]@{suite='Chrome E2E';passed=16;total=16})
-        Write-Output 'Chrome E2E TOTAL 16 PASS 16 FAIL 0'
+        if($report.stats.expected -ne 17 -or $report.stats.unexpected -ne 0 -or $report.stats.skipped -ne 0 -or $report.stats.flaky -ne 0){throw 'Chrome count differs or tests skipped/flaky'}
+        $results.Add([ordered]@{suite='Chrome E2E';passed=17;total=17})
+        Write-Output 'Chrome E2E TOTAL 17 PASS 17 FAIL 0'
     } finally {Pop-Location}
     $total=0; foreach($group in $results){$total+=[int]$group.total}
-    if($total -ne 405){throw "Unexpected full regression total $total"}
+    if($total -ne 420){throw "Unexpected full regression total $total"}
     $complete=$true
     Write-Output "FULL REGRESSION TOTAL $total PASS $total FAIL 0"
 } finally {
