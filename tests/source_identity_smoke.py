@@ -13,6 +13,11 @@ FILES=[
     "tests/fixtures/conformance-good/implementation.py",
     "tests/fixtures/conformance-good/implementation.cs",
     "src/RattleStudio.Core/FiniteConformanceEngine.cs",
+    "tests/fixtures/euclidean-good/src/lib.rt",
+    "tests/fixtures/euclidean-good/proofs/Lib.antt",
+    "tests/fixtures/euclidean-good/implementation.mjs",
+    "tests/fixtures/euclidean-good/implementation.py",
+    "tests/fixtures/euclidean-good/implementation.cs",
 ]
 def git(*args):
     return subprocess.check_output(["git",*args],cwd=ROOT)
@@ -27,7 +32,7 @@ for path,blob in expected.items():
     check("exact indexed LF bytes "+path, b"\r" not in blob and blob==(ROOT/path).read_bytes())
 for autocrlf in ("true","false"):
     with tempfile.TemporaryDirectory(prefix="rattle-checkout-") as temp:
-        # Export only the nine tracked files to a new directory, not an existing workspace.
+        # Export only the tracked files to a new directory, not an existing workspace.
         prefix=Path(temp).as_posix()+"/"
         git("-c","core.autocrlf="+autocrlf,"checkout-index","--prefix="+prefix,"--",*FILES)
         for path,blob in expected.items():

@@ -26,6 +26,8 @@ Studio phân biệt **đạt**, **không đạt**, **bị chặn**, **chưa hoà
 - [Báo cáo Contract Evidence Replay](docs/reports/contract-evidence-replay.md)
 - [Tái lập kiểm chứng và nghiệm thu bản đóng gói](docs/reproducible-verification.md)
 - [Báo cáo nghiệm thu RC4](docs/reports/reproducible-verification.md)
+- [Hợp đồng phép chia Euclid](docs/euclidean-contract.md)
+- [Báo cáo nghiệm thu RC5 (31/12/2026)](docs/reports/euclidean-contract.md)
 
 ## Kiến trúc
 
@@ -46,6 +48,8 @@ API chỉ bind loopback, kiểm tra Host/Origin và session riêng. Workspace đ
 ## Cài đặt và sử dụng
 
 ### Bản Windows
+
+**Trạng thái 31/12/2026:** Mã nguồn Studio đã được công khai, bộ cài Windows và gói engine chưa được phát hành trên GitHub Releases. Trong thời gian này, sử dụng mục [Phát triển từ mã nguồn](#phát-triển-từ-mã-nguồn) để trải nghiệm. Các bước cài dưới đây áp dụng khi có bộ cài đã xác minh.
 
 1. Lấy bộ cài đúng phiên bản và file SHA-256 đi kèm.
 2. Giải nén vào thư mục riêng, đối chiếu checksum trước khi chạy.
@@ -77,7 +81,7 @@ Sau khi build, mở một phiên PowerShell mới, chọn thư mục workspace d
     $env:RATTLE_STUDIO_PORT = '7215'
     dotnet .\artifacts\studio\RattleStudio.Api.dll
 
-Nếu cổng 7215 đang được dùng, chọn cổng khác và mở URL tương ứng. Dừng bằng Ctrl+C. Không dùng hai phiên Studio cùng một workspace store.
+Nếu cổng 7215 đang được dùng, chọn cổng khác và mở URL tương ứng. Dừng bằng Ctrl+C. Không dùng hai phiên Studio cùng một workspace store. Để thử nghiệm, tạo workspace mẫu phép chia Euclid có sẵn trong Studio ([hướng dẫn](docs/euclidean-contract.md)); chỉ chép mã vào workspace từ nguồn tin cậy.
 
 ## Cấu trúc repository
 
@@ -104,15 +108,15 @@ Các bài kiểm tra tích hợp thực tế và điều kiện môi trường �
 - [Rattle Engine](docs/rattle-engine.md)
 - [Portable Toolchain Release](docs/reports/portable-toolchain-release.md)
 
-Báo cáo nghiệm thu gần nhất:
+[Báo cáo nghiệm thu RC5 ngày 31/12/2026](docs/reports/euclidean-contract.md):
 
 | Phạm vi | Kết quả |
 | --- | ---: |
-| Module Engine và hồi quy tích hợp | 156/156 PASS |
-| Module phân phối portable | 84/84 PASS |
-| RC1 từ commit đã merge | 51/51 PASS |
+| Hồi quy đầy đủ (gồm 15 Chrome E2E) | 340/340 PASS |
+| Package Windows RC5 | 48/48 PASS |
+| Nâng cấp RC2 → RC5, restart | 16/16 PASS |
 
-Các nhóm trên có kiểm tra lặp lại theo mục tiêu nghiệm thu, không cộng thành số test duy nhất. RC1 đã xác minh cài đặt, nâng cấp, đường dẫn Unicode, engine đúng/sai trên PC09. Chưa kiểm tra Windows OS sạch trên máy khác. Chưa tuyên bố Microsoft.Testing.Platform, mọi phiên bản framework hoặc thực thi toàn bộ chương trình là đã được kiểm chứng.
+Các nhóm nghiệm thu có kiểm tra lặp lại, không cộng thành số test duy nhất. Candidate đã kiểm tra trên máy phát triển; chưa kiểm tra Windows OS sạch trên máy khác và chưa phát hành bộ cài. Chưa tuyên bố Microsoft.Testing.Platform, mọi phiên bản framework hoặc thực thi toàn bộ chương trình là đã được kiểm chứng.
 
 ## Quy trình phát triển
 
