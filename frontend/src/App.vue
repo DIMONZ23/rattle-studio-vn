@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import RattleProof from './RattleProof.vue';
 import ConformancePanel from './ConformancePanel.vue';
+import ContractEvidencePanel from './ContractEvidencePanel.vue';
 import WorkspaceEditor from './WorkspaceEditor.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { api, type Adapter, type Health, type Job, type EngineAvailability, type ProofResult } from './api';
@@ -146,6 +147,7 @@ onUnmounted(()=>{if(timer)clearInterval(timer)});
       </section>
       <RattleProof :workspaces="workspaces" :changed-source="changedSource" @availability="rattleReady=$event" />
       <ConformancePanel :workspaces="workspaces" :changed-source="changedSource" />
+      <ContractEvidencePanel :workspaces="workspaces" :changed-source="changedSource" />
       <WorkspaceEditor :workspaces="workspaces" @refresh-projects="refreshProjects" @source-saved="changedSource={workspace:$event}" />
       <footer>Rattle Studio VN · Research preview · <span>Test PASS không đồng nghĩa Formal Proof.</span></footer>
     </main>

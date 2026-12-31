@@ -22,6 +22,8 @@ Studio phân biệt **đạt**, **không đạt**, **bị chặn**, **chưa hoà
 - [Báo cáo module thuật toán](docs/reports/formal-algorithms.md)
 - [Đối chiếu công thức C#/JS/Python](docs/framework-conformance.md)
 - [Báo cáo Runtime Conformance](docs/reports/framework-conformance.md)
+- [Bằng chứng tổng hợp và replay](docs/contract-evidence.md)
+- [Báo cáo Contract Evidence Replay](docs/reports/contract-evidence-replay.md)
 
 ## Kiến trúc
 
