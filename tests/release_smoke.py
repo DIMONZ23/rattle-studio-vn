@@ -3,6 +3,7 @@ import hashlib, json, os, shutil, socket, subprocess, tempfile, time, zipfile
 from pathlib import Path
 from urllib import request, error
 from urllib.parse import quote
+from smoke_tempdir import smoke_tempdir
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -26,7 +27,7 @@ opener=request.build_opener(request.ProxyHandler({}))
 
 checksum=Path(str(archive)+".sha256").read_text().split()[0]
 check("ZIP SHA256 matches",sha(archive)==checksum)
-with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
+with smoke_tempdir(prefix="rattle-release-") as d:
     root=Path(d);extracted=root/"extracted";extracted.mkdir()
     with zipfile.ZipFile(archive) as z:
         for member in z.infolist():

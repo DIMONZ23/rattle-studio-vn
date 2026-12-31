@@ -3,6 +3,7 @@ import hashlib,json,os,shutil,socket,subprocess,sys,tempfile,time,zipfile
 from pathlib import Path
 from urllib import request,error
 from urllib.parse import quote
+from smoke_tempdir import smoke_tempdir
 
 if len(sys.argv)!=3:raise SystemExit("usage: upgrade_smoke.py <old.zip> <new.zip>")
 old,new=map(lambda s:Path(s).resolve(strict=True),sys.argv[1:])
@@ -75,7 +76,7 @@ class Server:
             if r["phase"]=="Finished":return r
             time.sleep(.05)
         raise RuntimeError("job timeout")
-with tempfile.TemporaryDirectory(prefix="rattle-upgrade-") as d:
+with smoke_tempdir(prefix="rattle-upgrade-") as d:
     base=Path(d);a=base/"old";b=base/"new";ma=unpack(old,a);mb=unpack(new,b)
     check("two different exact package versions",ma["version"]!=mb["version"] and ma["commit"]!=mb["commit"])
     root=base/"Bản thử nâng cấp";install(a,root);ws=root/"workspaces";va=root/"versions"/ma["version"]
