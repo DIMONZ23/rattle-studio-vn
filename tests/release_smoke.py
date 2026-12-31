@@ -206,4 +206,45 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
             status,bad=server.call("/api/proofs/rattle","POST",{"workspace":"rattle-bad"},timeout=limit)
             if status!=200 or bad["status"]!="Rejected":print("RATTLE PACKAGE BAD",json.dumps(bad,ensure_ascii=False),flush=True)
             check("installed app rejects actual counterexample",status==200 and bad["status"]=="Rejected" and bad["exitCode"]==1 and "The hypotheses hold, and the goal fails" in bad["detail"] and bad["sourceSha"]!=good["sourceSha"])
+    # Contract acceptance: the exact installed app proves and exercises its embedded contract.
+    if os.environ.get("RATTLE_STUDIO_PACKAGE_ENGINE_SMOKE")=="1":
+        full_env=dict(engine_env,PATH=os.environ["PATH"],DOTNET_ROOT=os.environ["DOTNET_ROOT"])
+        with Running(full_env) as server:
+            expected_commit=os.environ.get("RATTLE_STUDIO_EXPECTED_COMMIT")
+            if not expected_commit:raise AssertionError("Provide RATTLE_STUDIO_EXPECTED_COMMIT for full package acceptance")
+            check("exact manifest commit",manifest["commit"]==expected_commit)
+            check("installed embedded conformance template",server.call("/api/editor/project","POST",{"name":"contract-demo","template":"conformance"})[0]==201)
+            payload={"workspace":"contract-demo","language":"javascript"}
+            endpoint="/api/contracts/check"
+            status,proof=server.call(endpoint,"POST",payload,timeout=1860)
+            check("installed real model proof and JS runtime",status==200 and proof["status"]=="ReferenceProofAndRuntimeMatch" and proof["modelProof"]["status"]=="CheckedLibrary" and proof["runtimeTest"]["checkedPairs"]==65536 and proof["runtimeTest"]["mismatches"]==0 and len(proof["evidenceId"])==64)
+            evidence=proof["evidenceId"]
+            print("Package combined evidence ID",evidence,flush=True)
+            expected_file=os.environ.get("RATTLE_STUDIO_EXPECTED_EVIDENCE_FILE")
+            if not expected_file:raise AssertionError("Provide the fresh source contract evidence JSON from this release run")
+            previous=json.loads(Path(expected_file).read_text(encoding="utf8"))
+            source_result=next(item for item in previous if item.get("status")=="ReferenceProofAndRuntimeMatch" and item.get("replayStatus")=="NotRequested")
+            check("packaged proof and runtime reproduce source evidence ID",source_result["evidenceId"]==evidence and source_result["runtimeTest"]["source"]==proof["runtimeTest"]["source"] and source_result["modelProof"]["sourceSha"]==proof["modelProof"]["sourceSha"])
+            status,replay=server.call(endpoint,"POST",dict(payload,expectedEvidenceId=evidence),timeout=1860)
+            check("installed fresh replay matches",status==200 and replay["replayStatus"]=="Matched" and replay["evidenceId"]==evidence and replay["modelProof"]["target"]!=proof["modelProof"]["target"])
+            for lang in ("python","csharp"):
+                status,result=server.call("/api/conformance/check","POST",dict(payload,language=lang),timeout=180)
+                check("installed actual "+lang+" finite runtime",status==200 and result["status"]=="MatchedFiniteDomain" and result["checkedPairs"]==65536 and result["mismatches"]==0)
+            source=workspace/"contract-demo/implementation.mjs"
+            original=source.read_bytes()
+            try:
+                source.write_bytes(original.replace(b"result += 1;",b"result += 0;"))
+                assert source.read_bytes()!=original
+                status,bad=server.call(endpoint,"POST",dict(payload,expectedEvidenceId=evidence),timeout=1860)
+                check("installed proof does not hide runtime counterexample",status==200 and bad["status"]=="RuntimeMismatch" and bad["evidenceId"] is None and bad["runtimeTest"]["counterexample"]["base"]==0 and bad["runtimeTest"]["counterexample"]["delta"]==1)
+            finally:
+                source.write_bytes(original)
+            model=workspace/"contract-demo/proofs/Invariants.antt"
+            original=model.read_bytes()
+            try:
+                model.write_bytes(original+b"\n")
+                status,bad=server.call(endpoint,"POST",payload,timeout=1860)
+                check("installed changed model refuses combined evidence",status==200 and bad["status"]=="ReferenceModelMismatch" and bad["evidenceId"] is None)
+            finally:
+                model.write_bytes(original)
 print(f"PACKAGE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)
