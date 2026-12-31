@@ -58,3 +58,22 @@ test('real Rattle counterexample is rejected and original diagnostic visible',as
   await expect(page.locator('.rattle-detail')).toContainText('known.args.x');
   await page.screenshot({path:testInfo.outputPath('rattle-rejected.png'),fullPage:true});
 });
+
+test('create a built-in invariant project and check actual theorem',async({page},testInfo)=>{
+  test.setTimeout(deadline+30000);
+  const project='loop-template-'+Date.now().toString(36)+'-'+testInfo.retry;
+  await page.goto('/');
+  await expect(page.getByTestId('rattle-engine')).toContainText('Compiler',{timeout:30000});
+  await page.locator('#new-template').selectOption('loop');
+  await page.locator('#new-project').fill(project);
+  await page.locator('#editor .file-toolbar').getByRole('button',{name:'Tạo dự án',exact:true}).click();
+  await expect(page.locator('#editor-workspace')).toHaveValue(project);
+  await expect(page.locator('#editor .file-list button')).toHaveCount(3);
+  await expect(page.locator('#editor .file-list')).toContainText('proofs/Invariants.antt');
+  await page.getByLabel('Workspace Rattle').selectOption(project);
+  await page.getByRole('button',{name:'Kiểm chứng Rattle',exact:true}).click();
+  await expect(page.getByTestId('rattle-status')).toHaveText('Đã kiểm chứng thư viện',{timeout:deadline});
+  await expect(page.getByTestId('rattle-freshness')).toContainText('Khớp mã nguồn');
+  await expect(page.getByTestId('rattle-source-manifest')).toContainText('proofs/Invariants.antt');
+  await page.screenshot({path:testInfo.outputPath('loop-template-proved.png'),fullPage:true});
+});

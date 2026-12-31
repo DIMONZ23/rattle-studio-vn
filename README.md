@@ -18,6 +18,8 @@ Studio phân biệt **đạt**, **không đạt**, **bị chặn**, **chưa hoà
 
 - [Kiểm chứng công thức toán học và bằng chứng](docs/formal-correctness.md)
 - [Báo cáo module kiểm chứng công thức](docs/reports/formal-correctness.md)
+- [Thuật toán vòng lặp và mẫu dự án](docs/formal-algorithms.md)
+- [Báo cáo module thuật toán](docs/reports/formal-algorithms.md)
 
 ## Kiến trúc
 

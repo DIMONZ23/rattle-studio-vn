@@ -1,0 +1,26 @@
+namespace RattleStudio.Core;
+
+/// <summary>Fixed, built-in project templates. The exact verified fixture bytes are embedded at build.</summary>
+internal static class FormalTemplates
+{
+    public static IReadOnlyDictionary<string,byte[]> Read(string template)
+    {
+        var paths=template switch
+        {
+            "arithmetic"=>new[]{"src/lib.rt","proofs/Lib.antt"},
+            "loop"=>new[]{"src/lib.rt","proofs/Lib.antt","proofs/Invariants.antt"},
+            _=>throw new ArgumentException("Unknown formal template.")
+        };
+        var files=new Dictionary<string,byte[]>(StringComparer.Ordinal);
+        foreach(var path in paths)
+        {
+            var resource="Templates."+template+"."+path.Replace('/','.');
+            using var stream=typeof(FormalTemplates).Assembly.GetManifestResourceStream(resource)
+                ??throw new InvalidOperationException("Missing built-in formal template.");
+            using var buffer=new MemoryStream();
+            stream.CopyTo(buffer);
+            files.Add(path,buffer.ToArray());
+        }
+        return files;
+    }
+}

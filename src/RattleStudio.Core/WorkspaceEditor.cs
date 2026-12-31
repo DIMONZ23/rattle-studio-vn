@@ -41,12 +41,12 @@ public sealed class WorkspaceEditor(WorkspaceCatalog catalog)
             throw new ArgumentException("Reserved file name.");
     }
 
-    public string CreateProject(string name)
+    public string CreateProject(string name,string? template=null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         Segment(name);
         if (Skipped.Contains(name)) throw new ArgumentException("Excluded project name.");
-        lock (gate) return catalog.CreateProject(name);
+        lock (gate) return catalog.CreateProject(name,string.IsNullOrEmpty(template)?null:FormalTemplates.Read(template));
     }
 
     private string ResolveWorkspace(string workspace)

@@ -13,7 +13,9 @@ public sealed class WorkspaceCatalog
             throw new ArgumentException("Workspace root cannot be a symbolic link or junction.");
     }
 
-    public string CreateProject(string name)
+    public string CreateProject(string name)=>CreateProject(name,null);
+
+    internal string CreateProject(string name,IReadOnlyDictionary<string,byte[]>? files)
     {
         // WorkspaceEditor validates names; this method also enforces its direct-child boundary.
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -25,8 +27,51 @@ public sealed class WorkspaceCatalog
             throw new ArgumentException("Linked workspace root.");
         var path = Path.Combine(root,name);
         if (Directory.Exists(path) || File.Exists(path)) throw new WorkspaceConflictException();
-        Directory.CreateDirectory(path);
-        return name;
+        if(files is null){Directory.CreateDirectory(path);return name;}
+        // Fixed resources only; reject unexpected file names even for future callers.
+        var allowed=new HashSet<string>(StringComparer.Ordinal){"src/lib.rt","proofs/Lib.antt","proofs/Invariants.antt"};
+        if(files.Count is <2 or >3||!files.ContainsKey("src/lib.rt")||!files.ContainsKey("proofs/Lib.antt")
+            ||files.Keys.Any(f=>!allowed.Contains(f)))throw new ArgumentException("Invalid template files.");
+        var stage=Path.Combine(root,".rattle-studio-create-"+Guid.NewGuid().ToString("N"));
+        var folders=new[]{Path.Combine(stage,"src"),Path.Combine(stage,"proofs")};
+        Directory.CreateDirectory(stage);
+        try
+        {
+            foreach(var folder in folders)Directory.CreateDirectory(folder);
+            foreach(var (relative,content) in files)
+            {
+                var destination=Path.Combine(stage,relative.Replace('/',Path.DirectorySeparatorChar));
+                using var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+                output.Write(content);
+            }
+            // Atomic publish in the same parent. Directory.Move cannot overwrite an existing project.
+            try{Directory.Move(stage,path);}
+            catch(IOException) when(Directory.Exists(path)||File.Exists(path)){throw new WorkspaceConflictException();}
+            return name;
+        }
+        finally
+        {
+            // Only delete our known staging files/folders, never a user's project or unknown content.
+            if(Directory.Exists(stage)&&(File.GetAttributes(stage)&FileAttributes.ReparsePoint)==0)
+            {
+                try
+                {
+                    foreach(var folder in folders)
+                    {
+                        if(!Directory.Exists(folder)||(File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)continue;
+                        foreach(var relative in files.Keys)
+                        {
+                            var destination=Path.Combine(stage,relative.Replace('/',Path.DirectorySeparatorChar));
+                            if(Path.GetDirectoryName(destination)==folder&&File.Exists(destination)&&(File.GetAttributes(destination)&FileAttributes.ReparsePoint)==0)
+                                File.Delete(destination);
+                        }
+                        Directory.Delete(folder,false);
+                    }
+                    Directory.Delete(stage,false);
+                }
+                catch(IOException){}catch(UnauthorizedAccessException){}
+            }
+        }
     }
 
     public string Resolve(string relativeName)

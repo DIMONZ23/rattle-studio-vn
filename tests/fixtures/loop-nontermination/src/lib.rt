@@ -1,0 +1,26 @@
+#[total]
+pub fn iterative_add(base: u8, delta: u8) -> u8
+    requires { base + delta ≤ 255 }
+    ensures { result ≡ base + delta }
+{
+    let mut result = base;
+    let mut remaining = delta;
+    while remaining > 0 {
+        remaining = remaining;
+    }
+    result
+}
+
+#[total]
+pub fn witness_upper_edge() -> u8
+    ensures { result ≡ 255 }
+{
+    iterative_add(0, 255)
+}
+
+#[total]
+pub fn witness_empty_delta() -> u8
+    ensures { result ≡ 255 }
+{
+    iterative_add(255, 0)
+}
