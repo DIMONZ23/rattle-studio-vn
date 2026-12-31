@@ -12,12 +12,12 @@ Chuẩn bị .NET SDK theo global.json, Node, Python, JDK/Maven (biến RATTLE_S
 
     .\scripts\Test-FullRegression.ps1
 
-Runner không cài SDK/engine/Cypress binary toàn hệ thống. Nó chỉ chạy npm ci trong fixture và frontend của checkout, các test local tách biệt, thêm thư mục artifacts mới cho mỗi lượt. Cổng Chrome được chọn tự động, không sử dụng app đang chạy của người dùng; không tái sử dụng server. Điểm chặn: thiếu toolchain, số kiểm tra không khớp, exit khác 0, Chrome skip/flaky, thiếu bằng chứng mới. Hồi quy hiện có 420 kiểm tra: 57 định danh + 363 regression (gồm 25 kiểm tra CLI và 14 kiểm tra đa runtime). summary.json ghi commit và dirty flag; kết quả dirty checkout chỉ là nghiệm thu phát triển.
+Runner không cài SDK/engine/Cypress binary toàn hệ thống. Nó chỉ chạy npm ci trong fixture và frontend của checkout, các test local tách biệt, thêm thư mục artifacts mới cho mỗi lượt. Cổng Chrome được chọn tự động, không sử dụng app đang chạy của người dùng; không tái sử dụng server. Điểm chặn: thiếu toolchain, số kiểm tra không khớp, exit khác 0, Chrome skip/flaky, thiếu bằng chứng mới. Hồi quy hiện có 437 kiểm tra: 57 định danh + 380 regression (gồm 42 kiểm tra CLI và 14 kiểm tra đa runtime). summary.json ghi commit và dirty flag; kết quả dirty checkout chỉ là nghiệm thu phát triển.
 
 ## Nghiệm thu candidate từ commit sạch
 
     .\scripts\Test-ReleaseCandidate.ps1 -Version 0.2.0-rc.4 -EngineArchive <engine.tar.gz> -PreviousArchive <previous.zip>
 
-Mỗi lần phải dùng version mới, không ghi đè artifact cũ. Runner bắt buộc checkout sạch, thực thi full regression, build ZIP từ đúng commit, xác minh checksum và cài vào thư mục cô lập, chạy proof thực trên app đã cài. Evidence ID từ JavaScript ở package phải giống ID do lần chạy source cùng commit tạo ra; runtime Python và C# cũng chạy thật. Kiểm tra mutant và model thay đổi, nâng cấp/khởi động lại từ bản trước. Kỳ vọng hiện tại 63 package (gồm kiểm tra CLI và batch đa runtime) và 16 upgrade. acceptance.json chỉ được tạo khi đầy đủ tất cả điều kiện. Không tự publish lên GitHub.
+Mỗi lần phải dùng version mới, không ghi đè artifact cũ. Runner bắt buộc checkout sạch, thực thi full regression, build ZIP từ đúng commit, xác minh checksum và cài vào thư mục cô lập, chạy proof thực trên app đã cài. Evidence ID từ JavaScript ở package phải giống ID do lần chạy source cùng commit tạo ra; runtime Python và C# cũng chạy thật. Kiểm tra mutant và model thay đổi, nâng cấp/khởi động lại từ bản trước. Kỳ vọng hiện tại 66 package (gồm kiểm tra CLI và batch đa runtime) và 16 upgrade. acceptance.json chỉ được tạo khi đầy đủ tất cả điều kiện. Không tự publish lên GitHub.
 
 Nếu công bố bản này, chỉ công bố artifact và checksum từ commit đã nghiệm thu, không công bố raw log, workspace, source nghiệp vụ, đường dẫn cá nhân hay token. Không mặc định Windows sạch trên máy thứ hai đã được thử.

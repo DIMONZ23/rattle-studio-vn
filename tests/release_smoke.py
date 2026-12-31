@@ -306,4 +306,12 @@ with smoke_tempdir(prefix="rattle-release-") as d:
             expected_ids={r["language"]:r["evidenceId"] for r in json.loads(Path(interval_file).read_text(encoding="utf8")) if r.get("status")=="ReferenceProofAndRuntimeMatch" and r.get("replayStatus")=="NotRequested"}
             check("installed batch all three IDs match independent source evidence",len(expected_ids)==3 and {row["language"]:row["evidenceId"] for row in multi["runs"]}==expected_ids)
             check("installed batch fresh target and exact runtime snapshots",multi["modelProof"]["target"] not in (interval["modelProof"]["target"],replay_interval["modelProof"]["target"]) and all(row["before"]==row["after"] and row["before"]["implementation"]==row["runtimeTest"]["source"] and row["before"]["modelSourceSha"]==multi["modelProof"]["sourceSha"] for row in multi["runs"]))
+            batch_cli=root/"cli-batch.json"
+            code,result=installed_cli("batch","--workspace","interval-demo","--contract","interval-overlap-nibble-v1","--port",server.port,"--out",batch_cli)
+            check("packaged batch CLI verifies all three source identities",code==0 and result["evidenceIds"]==expected_ids and batch_cli.is_file())
+            batch_id=result["batchId"]
+            code,result=installed_cli("batch-inspect","--evidence",batch_cli)
+            check("packaged batch CLI offline integrity matches",code==0 and result["status"]=="IntegrityMatchedOnly" and result["batchId"]==batch_id)
+            code,result=installed_cli("batch-replay","--workspace","interval-demo","--evidence",batch_cli,"--port",server.port)
+            check("packaged batch CLI replay matches",code==0 and result["status"]=="Matched" and result["batchId"]==batch_id and result["evidenceIds"]==expected_ids)
 print(f"PACKAGE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)

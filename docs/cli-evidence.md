@@ -26,3 +26,15 @@ Từ source dùng `dotnet <đường-dẫn-RattleStudio.Api.dll> --cli ...` thay
 | 5 | File evidence không hợp lệ hoặc không ghi được output |
 
 Các lệnh (ngoại trừ help) xuất một JSON gồm status, exitCode, evidenceId và counterexample nếu có. CI cần dùng exit code verify/replay, không dùng inspect để kết luận proof đã chạy. Proof chỉ áp dụng model Rattle, runtime ngoài Rattle là kiểm tra hữu hạn độc lập, không phải proof tương đương chương trình.
+
+## Batch qua CLI / CI
+
+Studio đang chạy ở loopback, workspace có đủ ba implementation JavaScript, Python và C#. CLI không nhận URL từ xa.
+
+    RattleStudio.Api.exe --cli batch --workspace interval-demo --contract interval-overlap-nibble-v1 --port 7215 --out batch.json
+    RattleStudio.Api.exe --cli batch-inspect --evidence batch.json
+    RattleStudio.Api.exe --cli batch-replay --workspace interval-demo --evidence batch.json --port 7215
+
+Batch chạy một proof mới, ba runtime đủ miền hữu hạn; chỉ xuất file khi tất cả đều đạt. File `batch.json` riêng biệt với evidence đơn, chứa đúng ba identity theo thứ tự javascript, python, csharp và cùng identity proof. Batch ID là SHA-256 của chuỗi UTF-8 gồm tag rattle-multi-runtime-v1, contract và ba evidence ID, cách nhau bởi LF. Không ghi token, đường dẫn máy hay log thô; không ghi đè file đã có. Dùng tên output riêng mỗi lần.
+
+Inspect chỉ kiểm tra integrity và tính đầy đủ của envelope (không xác thực nguồn gốc, không chạy proof). Replay chạy proof và cả ba runtime mới, so sánh batch ID; thay đổi dù chỉ một implementation cũng không thể nhận Matched với ID cũ. Exit 3 khi mismatch hoặc identity khác, exit 4 khi chưa xác lập được kết quả, exit 5 khi file evidence không hợp lệ hoặc không ghi được. CI phải kiểm tra exit code; không coi inspect thành kết quả proof. Chỉ chạy code trong workspace tin cậy.
