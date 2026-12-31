@@ -54,7 +54,7 @@ API chỉ bind loopback, kiểm tra Host/Origin và session riêng. Workspace đ
 
 ### Bản Windows
 
-**Trạng thái 31/12/2026:** Mã nguồn Studio đã được công khai, bộ cài Windows và gói engine chưa được phát hành trên GitHub Releases. Trong thời gian này, sử dụng mục [Phát triển từ mã nguồn](#phát-triển-từ-mã-nguồn) để trải nghiệm. Các bước cài dưới đây áp dụng khi có bộ cài đã xác minh.
+**Tải và tái lập:** [GitHub Releases](https://github.com/DIMONZ23/rattle-studio-vn/releases) là nơi tải Windows ZIP và engine archive đã phát hành, kèm checksum. Nếu chưa có asset, sử dụng hướng dẫn phát triển từ mã nguồn phía dưới. Hai link "Source code (zip/tar.gz)" tự sinh của GitHub chỉ là snapshot nguồn, không phải bộ cài và không thay thế Git clone khi nghiệm thu. Để chạy lại gate, clone sạch tại commit đầy đủ đã được nghiệm thu; xem [quy trình bàn giao và tái lập](docs/release-handoff.md).
 
 1. Lấy bộ cài đúng phiên bản và file SHA-256 đi kèm.
 2. Giải nén vào thư mục riêng, đối chiếu checksum trước khi chạy.
@@ -113,13 +113,13 @@ Các bài kiểm tra tích hợp thực tế và điều kiện môi trường �
 - [Rattle Engine](docs/rattle-engine.md)
 - [Portable Toolchain Release](docs/reports/portable-toolchain-release.md)
 
-[Báo cáo nghiệm thu RC13 ngày 31/12/2026](docs/reports/verification-campaign.md):
+[Báo cáo nghiệm thu RC14 ngày 31/12/2026](docs/reports/release-handoff.md):
 
 | Phạm vi | Kết quả |
 | --- | ---: |
-| Hồi quy đầy đủ (gồm 19 Chrome E2E) | 493/493 PASS |
-| Package Windows RC13 | 75/75 PASS |
-| Nâng cấp RC2 → RC13, restart | 16/16 PASS |
+| Hồi quy đầy đủ (gồm 19 Chrome E2E) | 508/508 PASS |
+| Package Windows RC14 | 75/75 PASS |
+| Nâng cấp RC2 → RC14, restart | 16/16 PASS |
 
 Các nhóm nghiệm thu có kiểm tra lặp lại, không cộng thành số test duy nhất. Candidate đã kiểm tra trên máy phát triển; chưa kiểm tra Windows OS sạch trên máy khác và chưa phát hành bộ cài. Chưa tuyên bố Microsoft.Testing.Platform, mọi phiên bản framework hoặc thực thi toàn bộ chương trình là đã được kiểm chứng.
 
