@@ -67,7 +67,7 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
         _=>throw new ArgumentException("Unsupported conformance language.")
     };
     private static string Sha(byte[] bytes)=>Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-    private static string ModelSha()
+    public static string ReferenceModelSha()
     {
         var files=FormalTemplates.Read("loop");
         var manifest=string.Concat(files.OrderBy(e=>e.Key,StringComparer.Ordinal).Select(e=>Sha(e.Value)+"  "+e.Key+"\n"));
@@ -89,7 +89,7 @@ public sealed class FiniteConformanceEngine(WorkspaceEditor editor)
     public async Task<ConformanceResult> CheckAsync(string workspace,string language,CancellationToken ct=default)
     {
         _=SourcePath(language);
-        var model=ModelSha();var timer=Stopwatch.StartNew();
+        var model=ReferenceModelSha();var timer=Stopwatch.StartNew();
         ConformanceSource? source=null;string? harnessSha=null;
         ConformanceResult Empty(ConformanceStatus status,string? detail,int? exit=null)=>new(status,ContractId,language,null,
             source,harnessSha,model,PairCount,0,null,null,null,exit,timer.Elapsed,detail);

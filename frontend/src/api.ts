@@ -1,3 +1,5 @@
+export interface ContractSources {modelSourceSha:string;implementation:ConformanceSource}
+export interface ContractEvidenceResult {status:string;contract:string;language:string;referenceModelSha:string;before:ContractSources|null;after:ContractSources|null;modelProof:RattleResult|null;runtimeTest:ConformanceResult|null;evidenceId:string|null;replayStatus:string;expectedEvidenceId:string|null;completedAt:string;detail:string}
 export interface ConformanceSource {path:string;sha256:string}
 export interface ConformanceResult {status:string;contract:string;language:string;runtimeVersion:string|null;source:ConformanceSource|null;harnessSha:string|null;modelSourceSha:string;expectedPairs:number;checkedPairs:number;mismatches:number|null;counterexample:{base:number;delta:number;expected:number|null;actual:string}|null;outputSha:string|null;exitCode:number|null;duration:string;detail:string|null}
 export interface RattleAvailability {ready:boolean;compilerSha:string|null;stage:string|null;upstreamPin:string|null;detail:string|null}
@@ -59,6 +61,8 @@ export const api = {
   editorSave:(workspace:string,path:string,text:string,revision:string)=>request<SaveResult>('/api/editor/file','PUT',{workspace,path,text,revision}),
   editorCreate:(workspace:string,path:string,text:string)=>request<SaveResult>('/api/editor/file','POST',{workspace,path,text,revision:null}),
 
+  contractSources:(workspace:string,language:string)=>request<ContractSources>('/api/contracts/source?'+new URLSearchParams({workspace,language}).toString()),
+  checkContract:(workspace:string,language:string,expectedEvidenceId:string|null)=>request<ContractEvidenceResult>('/api/contracts/check','POST',{workspace,language,expectedEvidenceId}),
   conformanceSource:(workspace:string,language:string)=>request<ConformanceSource>('/api/conformance/source?'+new URLSearchParams({workspace,language}).toString()),
   checkConformance:(workspace:string,language:string)=>request<ConformanceResult>('/api/conformance/check','POST',{workspace,language}),
   rattleEngine:()=>request<RattleAvailability>('/api/rattle/engine'),

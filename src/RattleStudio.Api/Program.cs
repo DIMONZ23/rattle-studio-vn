@@ -25,6 +25,7 @@ builder.Services.AddSingleton<AnTTProofEngine>();
 builder.Services.AddSingleton(new RattleOptions(Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_ROOT"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_BAZEL_EXECUTABLE"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_SHA256"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_STAGE"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_BAZEL_CACHE"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_DISTRO"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_USER")));
 builder.Services.AddSingleton<RattleProofEngine>();
 builder.Services.AddSingleton<FiniteConformanceEngine>();
+builder.Services.AddSingleton<ContractEvidenceEngine>();
 builder.Services.AddSingleton(sp => new JobScheduler(sp.GetRequiredService<WorkspaceCatalog>(),timeout:TimeSpan.FromSeconds(timeoutSeconds),historyStore:new JobHistoryStore(workspaceRoot)));
 var app = builder.Build();
 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -119,6 +120,19 @@ app.MapPost("/api/conformance/check",async(ConformanceRequest input,FiniteConfor
     catch(IOException){return Results.Json(new{error="Source access failed"},statusCode:503);}
     catch(UnauthorizedAccessException){return Results.StatusCode(403);}
 });
+app.MapGet("/api/contracts/source",(string workspace,string language,ContractEvidenceEngine engine)=>
+    EditorResult(()=>Results.Ok(engine.Inspect(workspace,language))));
+app.MapPost("/api/contracts/check",async(ContractEvidenceRequest input,ContractEvidenceEngine engine,CancellationToken ct)=>{
+    try{
+        var result=await engine.CheckAsync(input.Workspace,input.Language,input.ExpectedEvidenceId,ct);
+        return result.Status==ContractRunStatus.Busy?Results.Json(result,statusCode:429):Results.Ok(result);
+    }
+    catch(ArgumentException){return Results.BadRequest(new{error="Invalid contract workspace, language or evidence ID"});}
+    catch(FileNotFoundException){return Results.NotFound(new{error="Required model or implementation missing"});}
+    catch(DirectoryNotFoundException){return Results.NotFound(new{error="Workspace not found"});}
+    catch(IOException){return Results.Json(new{error="Source access failed"},statusCode:503);}
+    catch(UnauthorizedAccessException){return Results.StatusCode(403);}
+});
 app.MapPost("/api/proofs/check", async (ProofRequest input, AnTTProofEngine engine, CancellationToken ct) => {
     if (string.IsNullOrWhiteSpace(input.Workspace) || string.IsNullOrWhiteSpace(input.File)) return Results.BadRequest(new { error="workspace and file are required" });
     try {
@@ -168,3 +182,5 @@ internal sealed record ProofRequest(string Workspace, string File);
 internal sealed record RattleRequest(string Workspace);
 
 internal sealed record ConformanceRequest(string Workspace,string Language);
+
+internal sealed record ContractEvidenceRequest(string Workspace,string Language,string? ExpectedEvidenceId=null);
