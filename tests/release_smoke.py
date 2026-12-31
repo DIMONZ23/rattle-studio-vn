@@ -66,6 +66,8 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
     system=Path(os.environ["WINDIR"])
     restricted=str(system/"System32")+os.pathsep+str(system)
     check("SDK absent from restricted PATH",shutil.which("dotnet",path=restricted) is None)
+    cli_help=subprocess.run([str(version/"app/RattleStudio.Api.exe"),"--cli","help"],env=dict(os.environ,PATH=restricted,DOTNET_ROOT="",DOTNET_ROOT_X64=""),capture_output=True,text=True,encoding="utf8",timeout=10)
+    check("packaged CLI help without SDK or server",cli_help.returncode==0 and "--cli replay" in cli_help.stdout)
     engine_keys=("RATTLE_STUDIO_RATTLE_ROOT","RATTLE_STUDIO_BAZEL_EXECUTABLE","RATTLE_STUDIO_RATTLE_SHA256",
                  "RATTLE_STUDIO_RATTLE_STAGE","RATTLE_STUDIO_RATTLE_BAZEL_CACHE","RATTLE_STUDIO_RATTLE_TIMEOUT_SECONDS",
                  "RATTLE_STUDIO_ANTT_EXECUTABLE","RATTLE_STUDIO_ANTT_WSL_DISTRO","RATTLE_STUDIO_ANTT_WSL_USER")
@@ -259,4 +261,26 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
             check("packaged Euclidean evidence matches source",division_id==source_division["evidenceId"] and division["modelProof"]["sourceSha"]==source_division["modelProof"]["sourceSha"] and division["runtimeTest"]["source"]==source_division["runtimeTest"]["source"])
             status,replay_division=server.call(endpoint,"POST",dict(division_payload,expectedEvidenceId=division_id),timeout=1860)
             check("installed fresh Euclidean replay matches",status==200 and replay_division["replayStatus"]=="Matched" and replay_division["evidenceId"]==division_id and replay_division["modelProof"]["target"]!=division["modelProof"]["target"])
+            cli_evidence=root/"cli-euclidean.json"
+            def installed_cli(*args):
+                result=subprocess.run([str(version/"app/RattleStudio.Api.exe"),"--cli",*map(str,args)],env=env,capture_output=True,text=True,encoding="utf8",timeout=1980)
+                body=json.loads(result.stdout)
+                return result.returncode,body
+            code,result=installed_cli("verify","--workspace","division-demo","--language","javascript","--contract","euclidean-divrem-u8-v1","--port",server.port,"--out",cli_evidence)
+            check("packaged CLI fresh proof and runtime without SDK in client PATH",code==0 and result["status"]=="ReferenceProofAndRuntimeMatch" and result["evidenceId"]==division_id and cli_evidence.is_file())
+            code,result=installed_cli("inspect","--evidence",cli_evidence)
+            check("packaged CLI offline integrity only",code==0 and result["status"]=="IntegrityMatchedOnly")
+            code,result=installed_cli("replay","--workspace","division-demo","--evidence",cli_evidence,"--port",server.port)
+            check("packaged CLI fresh replay reproduces source ID",code==0 and result["status"]=="Matched" and result["evidenceId"]==division_id)
+            bad_file=root/"invalid-cli-evidence.json"
+            bad_file.write_bytes(cli_evidence.read_bytes().replace(division_id.encode(),b"0"*64))
+            code,result=installed_cli("inspect","--evidence",bad_file)
+            check("packaged CLI rejects tampered envelope",code==5 and result["status"]=="InvalidEvidence")
+            source=workspace/"division-demo/implementation.mjs"
+            original=source.read_bytes()
+            try:
+                source.write_bytes(original.replace(b"quotient * 256",b"0 * 256"))
+                code,result=installed_cli("replay","--workspace","division-demo","--evidence",cli_evidence,"--port",server.port)
+                check("packaged CLI mismatch exits nonzero",code==3 and result["status"]=="RuntimeMismatch" and result["counterexample"]["base"]==1 and result["counterexample"]["delta"]==1)
+            finally:source.write_bytes(original)
 print(f"PACKAGE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)

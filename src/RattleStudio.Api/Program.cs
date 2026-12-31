@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json.Serialization;
 using RattleStudio.Core;
 
+if(args.Length>0&&args[0]=="--cli")return await EvidenceCli.RunAsync(args[1..]);
+
 var workspaceRoot = Environment.GetEnvironmentVariable("RATTLE_STUDIO_WORKSPACE_ROOT")
     ?? throw new InvalidOperationException("Set RATTLE_STUDIO_WORKSPACE_ROOT to a dedicated existing trusted directory.");
 var catalog = new WorkspaceCatalog(workspaceRoot);
@@ -161,6 +163,7 @@ app.MapPost("/api/editor/file", (EditFile input, WorkspaceEditor editor) =>
     EditorResult(() => Results.Json(editor.Save(input.Workspace,input.Path,input.Text,input.Revision,true),statusCode:201)));
 
 await app.RunAsync();
+return 0;
 static IResult EditorResult(Func<IResult> action)
 {
     try { return action(); }

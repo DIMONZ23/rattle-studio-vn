@@ -28,6 +28,7 @@ Studio phân biệt **đạt**, **không đạt**, **bị chặn**, **chưa hoà
 - [Báo cáo nghiệm thu RC4](docs/reports/reproducible-verification.md)
 - [Hợp đồng phép chia Euclid](docs/euclidean-contract.md)
 - [Báo cáo nghiệm thu RC5 (31/12/2026)](docs/reports/euclidean-contract.md)
+- [CLI kiểm chứng và replay](docs/cli-evidence.md)
 
 ## Kiến trúc
 

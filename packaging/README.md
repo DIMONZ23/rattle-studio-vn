@@ -40,6 +40,16 @@ không xóa workspaces khi thay phiên bản. Gỡ bằng cách dừng phiên b�
 Không bỏ qua chính sách thực thi PowerShell của máy hay chạy trình cài không rõ nguồn gốc. Hash manifest là kiểm tra toàn vẹn, không phải chữ ký.
 Bản cài hiện không gồm WSL/Ubuntu, Rattle compiler hay AnTT. Khi có engine đã kiểm chứng, cấu hình executable đúng theo tài liệu Engine.
 
+## CLI kiểm chứng (không cần mở trình duyệt)
+
+Sau khi mở server Studio với engine đã cấu hình, chạy executable của phiên bản cài trong terminal khác:
+
+    .\app\RattleStudio.Api.exe --cli help
+    .\app\RattleStudio.Api.exe --cli verify --workspace division --language javascript --contract euclidean-divrem-u8-v1 --port 7215 --out division-evidence.json
+    .\app\RattleStudio.Api.exe --cli replay --workspace division --evidence division-evidence.json --port 7215
+
+Chỉ dùng workspace tin cậy có model và implementation hợp lệ. Client không cần SDK, server vẫn cần toolchain đúng. Verify/replay exit 0 khi kết quả đã xác lập và khớp; inspect chỉ kiểm tra toàn vẹn JSON. Không ghi đè evidence, không chứa token hoặc đường dẫn log tạm.
+
 ## Nâng cấp và sao lưu
 Các version nằm riêng dưới versions; dữ liệu dự án, revision và lịch sử job nằm trong workspaces của cùng InstallRoot. Trước khi mở version mới, dừng Studio cũ và sao lưu nguyên thư mục workspaces (bao gồm các thư mục metadata ẩn) sang vị trí khác. Không dùng đồng thời hai version cùng một store; bản rollback là cả version cũ và bản sao dữ liệu trước nâng cấp, không chỉ file executable. Nếu preview dùng WorkspaceRoot riêng, bản cài mới chỉ đọc lại dữ liệu đó khi chọn đúng đường dẫn WorkspaceRoot hoặc sao chép nguyên thư mục vào store mới khi Studio đã dừng.
 
