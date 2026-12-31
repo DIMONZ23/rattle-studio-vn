@@ -9,3 +9,4 @@ tests/fixtures/conformance-good/implementation.* text eol=lf
 src/RattleStudio.Core/FiniteConformanceEngine.cs text eol=lf
 tests/fixtures/euclidean-good/implementation.* text eol=lf
 tests/fixtures/interval-good/implementation.* text eol=lf
+tests/fixtures/allocation-good/implementation.* text eol=lf

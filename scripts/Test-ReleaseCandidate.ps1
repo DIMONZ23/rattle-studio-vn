@@ -20,7 +20,7 @@ try {
     $commit=(git rev-parse HEAD).Trim();if($LASTEXITCODE -ne 0){throw 'Git failed'}
     & .\scripts\Test-FullRegression.ps1 -RunName $run
     $regression=Get-Content -LiteralPath (Join-Path $out 'summary.json') -Raw -Encoding UTF8|ConvertFrom-Json
-    if(!$regression.complete -or $regression.dirty -or $regression.commit -ne $commit -or $regression.passed -ne 476 -or $regression.total -ne 476){throw 'Full committed regression required'}
+    if(!$regression.complete -or $regression.dirty -or $regression.commit -ne $commit -or $regression.passed -ne 493 -or $regression.total -ne 493){throw 'Full committed regression required'}
     if((git rev-parse HEAD) -ne $commit -or (git status --porcelain)){throw 'Checkout changed after regression'}
     & .\scripts\New-ReleaseCandidate.ps1 -Version $Version -EngineArchive $engine
     if((git rev-parse HEAD) -ne $commit -or (git status --porcelain)){throw 'Checkout changed after build'}
@@ -34,7 +34,7 @@ try {
     $env:PYTHONIOENCODING='utf-8'
     $package=@(& python tests/release_smoke.py $archive $engine 2>&1 | ForEach-Object {"$_"})
     $code=$LASTEXITCODE;[IO.File]::WriteAllLines((Join-Path $out 'package.log'),[string[]]$package,$utf8);$package|Write-Output
-    if($code -ne 0 -or @($package|Where-Object {$_ -match '^PACKAGE SMOKE TOTAL 73 PASS 73 FAIL 0\s*$'}).Count -ne 1){throw 'Package acceptance incomplete'}
+    if($code -ne 0 -or @($package|Where-Object {$_ -match '^PACKAGE SMOKE TOTAL 75 PASS 75 FAIL 0\s*$'}).Count -ne 1){throw 'Package acceptance incomplete'}
     $upgrade=@(& python tests/upgrade_smoke.py $previous $archive 2>&1|ForEach-Object {"$_"})
     $code=$LASTEXITCODE;[IO.File]::WriteAllLines((Join-Path $out 'upgrade.log'),[string[]]$upgrade,$utf8);$upgrade|Write-Output
     if($code -ne 0 -or @($upgrade|Where-Object {$_ -match '^UPGRADE SMOKE TOTAL 16 PASS 16 FAIL 0\s*$'}).Count -ne 1){throw 'Upgrade acceptance incomplete'}
@@ -46,9 +46,9 @@ try {
     if(!$interval.evidenceId){throw 'Interval evidence missing'}
     $allocation=@((Get-Content -LiteralPath $env:RATTLE_STUDIO_EXPECTED_ALLOCATION_FILE -Raw -Encoding UTF8|ConvertFrom-Json))|Where-Object { $_.status -eq 'ReferenceProofAndRuntimeMatch' -and $_.language -eq 'javascript' -and $_.replayStatus -eq 'NotRequested'}|Select-Object -First 1
     if(!$allocation.evidenceId){throw 'Allocation evidence missing'}
-    $summary=[ordered]@{schemaVersion=1;commit=$commit;version=$Version;regressionPassed=476;packagePassed=73;upgradePassed=16;archiveSha256=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant();engineSha256=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash.ToLowerInvariant();evidenceId=$evidence.evidenceId;euclideanEvidenceId=$division.evidenceId;intervalEvidenceId=$interval.evidenceId;allocationEvidenceId=$allocation.evidenceId;complete=$true}
+    $summary=[ordered]@{schemaVersion=1;commit=$commit;version=$Version;regressionPassed=493;packagePassed=75;upgradePassed=16;archiveSha256=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant();engineSha256=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash.ToLowerInvariant();evidenceId=$evidence.evidenceId;euclideanEvidenceId=$division.evidenceId;intervalEvidenceId=$interval.evidenceId;allocationEvidenceId=$allocation.evidenceId;complete=$true}
     [IO.File]::WriteAllText((Join-Path $out 'acceptance.json'),($summary|ConvertTo-Json),$utf8)
-    Write-Output "ACCEPTANCE COMPLETE: 476 regression, 73 package, 16 upgrade. $out"
+    Write-Output "ACCEPTANCE COMPLETE: 493 regression, 75 package, 16 upgrade. $out"
 } finally {
     foreach($name in $envNames){[Environment]::SetEnvironmentVariable($name,$saved[$name],'Process')}
     Pop-Location
