@@ -70,6 +70,10 @@ try {
     Run-Step 'interval-contract' {python tests/interval_contract_smoke.py} @{'INTERVAL CONTRACT TOTAL'=24}
     if(!(Test-Path -LiteralPath $intervalEvidence) -or (Get-Item -LiteralPath $intervalEvidence).LastWriteTimeUtc -lt $start.UtcDateTime){throw 'No fresh interval evidence'}
     Copy-Item -LiteralPath $intervalEvidence -Destination (Join-Path $out 'interval-results.json')
+    $allocationEvidence=Join-Path $root 'artifacts/allocation-results.json'
+    Run-Step 'allocation-contract' {python tests/allocation_contract_smoke.py} @{'ALLOCATION CONTRACT TOTAL'=25}
+    if(!(Test-Path -LiteralPath $allocationEvidence) -or (Get-Item -LiteralPath $allocationEvidence).LastWriteTimeUtc -lt $start.UtcDateTime){throw 'No fresh allocation evidence'}
+    Copy-Item -LiteralPath $allocationEvidence -Destination (Join-Path $out 'allocation-results.json')
     Run-Step 'cli-evidence' {python tests/cli_evidence_smoke.py} @{'CLI EVIDENCE TOTAL'=42}
     Run-Step 'multiruntime' {python tests/multiruntime_smoke.py} @{'MULTIRUNTIME TOTAL'=14}
     Push-Location frontend
@@ -94,12 +98,12 @@ try {
         [IO.File]::WriteAllLines($chromeLog,[string[]]$output,$utf8)
         if($exit -ne 0){throw 'Chrome tests failed; see chrome.json'}
         $report=Get-Content -LiteralPath $chromeLog -Raw -Encoding UTF8|ConvertFrom-Json
-        if($report.stats.expected -ne 17 -or $report.stats.unexpected -ne 0 -or $report.stats.skipped -ne 0 -or $report.stats.flaky -ne 0){throw 'Chrome count differs or tests skipped/flaky'}
-        $results.Add([ordered]@{suite='Chrome E2E';passed=17;total=17})
-        Write-Output 'Chrome E2E TOTAL 17 PASS 17 FAIL 0'
+        if($report.stats.expected -ne 18 -or $report.stats.unexpected -ne 0 -or $report.stats.skipped -ne 0 -or $report.stats.flaky -ne 0){throw 'Chrome count differs or tests skipped/flaky'}
+        $results.Add([ordered]@{suite='Chrome E2E';passed=18;total=18})
+        Write-Output 'Chrome E2E TOTAL 18 PASS 18 FAIL 0'
     } finally {Pop-Location}
     $total=0; foreach($group in $results){$total+=[int]$group.total}
-    if($total -ne 437){throw "Unexpected full regression total $total"}
+    if($total -ne 463){throw "Unexpected full regression total $total"}
     $complete=$true
     Write-Output "FULL REGRESSION TOTAL $total PASS $total FAIL 0"
 } finally {

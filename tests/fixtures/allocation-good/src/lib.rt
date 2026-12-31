@@ -1,0 +1,41 @@
+#[total]
+pub fn allocate_packed(available: u8, requests: u8) -> (u8, u8, u8)
+    ensures { result.0 ≤ requests / 16 }
+    ensures { result.1 ≤ requests % 16 }
+    ensures { result.0 ≤ available }
+    ensures { result.1 ≤ available - result.0 }
+    ensures { result.2 ≡ available - result.0 - result.1 }
+    ensures { result.0 + result.1 + result.2 ≡ available }
+    ensures { available ≤ requests / 16 → result.0 ≡ available }
+    ensures { requests / 16 ≤ available → result.0 ≡ requests / 16 }
+    ensures { available - result.0 ≤ requests % 16 → result.1 ≡ available - result.0 }
+    ensures { requests % 16 ≤ available - result.0 → result.1 ≡ requests % 16 }
+    ensures { result.0 < requests / 16 → result.1 ≡ 0 }
+    ensures { result.0 < requests / 16 → result.2 ≡ 0 }
+    ensures { result.1 < requests % 16 → result.2 ≡ 0 }
+{
+    let first = requests / 16;
+    let second = requests % 16;
+    let x = if available < first { available } else { first };
+    let left = available - x;
+    let y = if left < second { left } else { second };
+    (x, y, left - y)
+}
+
+#[total]
+pub fn witness_shortage() -> (u8, u8, u8)
+    ensures { result.0 ≡ 12 }
+    ensures { result.1 ≡ 3 }
+    ensures { result.2 ≡ 0 }
+{
+    allocate_packed(15, 0xc8)
+}
+
+#[total]
+pub fn witness_surplus() -> (u8, u8, u8)
+    ensures { result.0 ≡ 15 }
+    ensures { result.1 ≡ 15 }
+    ensures { result.2 ≡ 225 }
+{
+    allocate_packed(255, 255)
+}

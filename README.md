@@ -31,6 +31,7 @@ Studio phân biệt **đạt**, **không đạt**, **bị chặn**, **chưa hoà
 - [CLI kiểm chứng và replay](docs/cli-evidence.md)
 - [Hợp đồng giao hai khoảng nửa mở](docs/interval-contract.md)
 - [Kiểm chứng đa runtime và benchmark](docs/multiruntime-verification.md)
+- [Hợp đồng phân bổ tài nguyên ưu tiên](docs/priority-allocation.md)
 - [Báo cáo nghiệm thu RC6](docs/reports/cli-evidence.md)
 
 ## Kiến trúc
