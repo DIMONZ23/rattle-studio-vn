@@ -42,3 +42,5 @@ Bản cài hiện không gồm WSL/Ubuntu, Rattle compiler hay AnTT. Khi có eng
 
 ## Nâng cấp và sao lưu
 Các version nằm riêng dưới versions; dữ liệu dự án, revision và lịch sử job nằm trong workspaces của cùng InstallRoot. Trước khi mở version mới, dừng Studio cũ và sao lưu nguyên thư mục workspaces (bao gồm các thư mục metadata ẩn) sang vị trí khác. Không dùng đồng thời hai version cùng một store; bản rollback là cả version cũ và bản sao dữ liệu trước nâng cấp, không chỉ file executable. Nếu preview dùng WorkspaceRoot riêng, bản cài mới chỉ đọc lại dữ liệu đó khi chọn đúng đường dẫn WorkspaceRoot hoặc sao chép nguyên thư mục vào store mới khi Studio đã dừng.
+
+Lịch sử chỉ lưu job đã kết thúc. Nếu Studio bị tắt đột ngột, job đang chạy không được phục hồi thành PASS/FAIL hoặc tự chạy lại; hãy chạy lại và xác nhận kết quả mới. Dữ liệu proof đang xử lý không phải kết quả đã chứng minh.

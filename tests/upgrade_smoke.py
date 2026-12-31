@@ -64,7 +64,9 @@ class Server:
         req=request.Request(f"http://127.0.0.1:{self.port}"+path,data=None if data is None else json.dumps(data).encode(),headers=hdr,method=method)
         try:r=opener.open(req,timeout=5)
         except error.HTTPError as exc:r=exc
-        with r:return r.code,json.load(r)
+        with r:
+            raw=r.read()
+            return r.code,json.loads(raw) if raw and "json" in r.headers.get("Content-Type","") else None
     def run(self,project):
         code,j=self.call("/api/jobs","POST",{"workspace":project,"adapterId":"node-test"})
         assert code==202
@@ -103,5 +105,26 @@ with tempfile.TemporaryDirectory(prefix="rattle-upgrade-") as d:
         check("new saves a new revision",code==200 and update["historyRecorded"] and update["file"]["revision"]!=opened["revision"] and (ws/project/file).read_text(encoding="utf8")==revised)
         newjob=s.run(project)
         check("new runs real Node test after upgrade",newjob["assessment"]["status"]=="Passed" and newjob["id"]!=oldjob["id"] and "after upgrade" in newjob["process"]["standardOutput"])
+        slow="interrupted-fixture"
+        assert s.call("/api/editor/project","POST",{"name":slow})[0]==201
+        code,_=s.call("/api/editor/file","POST",{"workspace":slow,"path":"slow.test.cjs","text":"const {test}=require('node:test');test('slow',()=>new Promise(r=>setTimeout(r,30000)));","revision":None})
+        assert code==201
+        code,running=s.call("/api/jobs","POST",{"workspace":slow,"adapterId":"node-test"})
+        assert code==202
+        for _ in range(200):
+            _,interrupted=s.call("/api/jobs/"+running["id"])
+            if interrupted["phase"]=="Running":break
+            time.sleep(.05)
+        else:raise AssertionError("slow fixture did not start")
+        check("real slow job was running before abrupt app exit",interrupted["phase"]=="Running" and interrupted["assessment"] is None)
+    # Server.__exit__ kills only this disposable process tree, not a live app.
+    with Server(vb,ws) as s:
+        code,_=s.call("/api/jobs/"+running["id"])
+        check("interrupted job is absent, never false PASS or running",code==404)
+        code,old_result=s.call("/api/jobs/"+oldjob["id"])
+        code2,new_result=s.call("/api/jobs/"+newjob["id"])
+        check("finished jobs survive abrupt restart",code==200 and code2==200 and old_result["assessment"]["status"]=="Passed" and new_result["assessment"]["status"]=="Passed")
+        resumed=s.run(project)
+        check("new actual test can run after interruption",resumed["assessment"]["status"]=="Passed" and resumed["id"]!=newjob["id"])
     check("rollback backup remains untouched",tree(backup)==baseline)
 print(f"UPGRADE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)
