@@ -5,3 +5,5 @@
 antt-project.json text eol=lf
 # Exact embedded implementation fixture bytes must match across Git checkouts.
 tests/fixtures/conformance-good/implementation.* text eol=lf
+# Raw string harness text is also part of the evidence identity.
+src/RattleStudio.Core/FiniteConformanceEngine.cs text eol=lf

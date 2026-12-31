@@ -36,7 +36,7 @@ try {
     $dirty=[bool](git status --porcelain);if($LASTEXITCODE -ne 0){throw 'git status failed'}
     $env:DOTNET_CLI_TELEMETRY_OPTOUT='1';$env:DOTNET_GENERATE_ASPNET_CERTIFICATE='false';$env:PYTHONIOENCODING='utf-8';$env:CYPRESS_INSTALL_BINARY='0'
     foreach($name in $engineKeys){[Environment]::SetEnvironmentVariable($name,$null,'Process')}
-    Run-Step 'source-identity' {python tests/source_identity_smoke.py} @{'SOURCE IDENTITY TOTAL'=24}
+    Run-Step 'source-identity' {python tests/source_identity_smoke.py} @{'SOURCE IDENTITY TOTAL'=27}
     Run-Step 'build-api' {dotnet build src/RattleStudio.Api -c Release}
     Run-Step 'core' {dotnet run --project tests/RattleStudio.Core.Tests -c Release} @{'TOTAL'=57}
     Run-Step 'vstest' {& .\scripts\test-vstest.ps1} @{'VSTEST INTEGRATION TOTAL'=2}
@@ -87,7 +87,7 @@ try {
         Write-Output 'Chrome E2E TOTAL 14 PASS 14 FAIL 0'
     } finally {Pop-Location}
     $total=0; foreach($group in $results){$total+=[int]$group.total}
-    if($total -ne 298){throw "Unexpected full regression total $total"}
+    if($total -ne 301){throw "Unexpected full regression total $total"}
     $complete=$true
     Write-Output "FULL REGRESSION TOTAL $total PASS $total FAIL 0"
 } finally {

@@ -20,7 +20,7 @@ try {
     $commit=(git rev-parse HEAD).Trim();if($LASTEXITCODE -ne 0){throw 'Git failed'}
     & .\scripts\Test-FullRegression.ps1 -RunName $run
     $regression=Get-Content -LiteralPath (Join-Path $out 'summary.json') -Raw -Encoding UTF8|ConvertFrom-Json
-    if(!$regression.complete -or $regression.dirty -or $regression.commit -ne $commit -or $regression.passed -ne 298 -or $regression.total -ne 298){throw 'Full committed regression required'}
+    if(!$regression.complete -or $regression.dirty -or $regression.commit -ne $commit -or $regression.passed -ne 301 -or $regression.total -ne 301){throw 'Full committed regression required'}
     if((git rev-parse HEAD) -ne $commit -or (git status --porcelain)){throw 'Checkout changed after regression'}
     & .\scripts\New-ReleaseCandidate.ps1 -Version $Version -EngineArchive $engine
     if((git rev-parse HEAD) -ne $commit -or (git status --porcelain)){throw 'Checkout changed after build'}
@@ -37,9 +37,9 @@ try {
     if($code -ne 0 -or @($upgrade|Where-Object {$_ -match '^UPGRADE SMOKE TOTAL 16 PASS 16 FAIL 0\s*$'}).Count -ne 1){throw 'Upgrade acceptance incomplete'}
     $evidence=@((Get-Content -LiteralPath $env:RATTLE_STUDIO_EXPECTED_EVIDENCE_FILE -Raw -Encoding UTF8|ConvertFrom-Json))|Where-Object { $_.status -eq 'ReferenceProofAndRuntimeMatch' -and $_.replayStatus -eq 'NotRequested'}|Select-Object -First 1
     if(!$evidence.evidenceId){throw 'Evidence missing'}
-    $summary=[ordered]@{schemaVersion=1;commit=$commit;version=$Version;regressionPassed=298;packagePassed=44;upgradePassed=16;archiveSha256=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant();engineSha256=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash.ToLowerInvariant();evidenceId=$evidence.evidenceId;complete=$true}
+    $summary=[ordered]@{schemaVersion=1;commit=$commit;version=$Version;regressionPassed=301;packagePassed=44;upgradePassed=16;archiveSha256=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant();engineSha256=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash.ToLowerInvariant();evidenceId=$evidence.evidenceId;complete=$true}
     [IO.File]::WriteAllText((Join-Path $out 'acceptance.json'),($summary|ConvertTo-Json),$utf8)
-    Write-Output "ACCEPTANCE COMPLETE: 298 regression, 44 package, 16 upgrade. $out"
+    Write-Output "ACCEPTANCE COMPLETE: 301 regression, 44 package, 16 upgrade. $out"
 } finally {
     foreach($name in $envNames){[Environment]::SetEnvironmentVariable($name,$saved[$name],'Process')}
     Pop-Location
