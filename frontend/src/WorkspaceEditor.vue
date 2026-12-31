@@ -3,7 +3,7 @@ import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import { api, ApiError, type WorkspaceFile, type FileSnapshot, type FileRevision } from './api';
 const props=defineProps<{workspaces:string[]}>();
 const emit=defineEmits<{refreshProjects:[];sourceSaved:[workspace:string]}>();
-const projectName=ref(''),pendingWorkspace=ref('');
+const projectName=ref(''),projectTemplate=ref(''),pendingWorkspace=ref('');
 const workspace=ref(''), files=ref<WorkspaceFile[]>([]), path=ref(''), newPath=ref('');
 const snapshot=ref<FileSnapshot|null>(null), draft=ref(''), creating=ref(false);
 const history=ref<FileRevision[]>([]), busy=ref(false), error=ref(''), message=ref('');
@@ -24,8 +24,8 @@ async function createProject(){
   if(!projectName.value.trim()||dirty.value||busy.value)return;
   busy.value=true;error.value='';
   try {
-    const result=await api.editorProject(projectName.value.trim());
-    pendingWorkspace.value=result.name; projectName.value=''; emit('refreshProjects');
+    const result=await api.editorProject(projectName.value.trim(),projectTemplate.value);
+    pendingWorkspace.value=result.name; projectName.value='';projectTemplate.value=''; emit('refreshProjects');
   }catch(e){error.value=displayError(e)}finally{
     busy.value=false;
     if(pendingWorkspace.value&&props.workspaces.includes(pendingWorkspace.value)){
@@ -94,6 +94,7 @@ onUnmounted(()=>window.removeEventListener('beforeunload',beforeUnload));
         <select id="editor-workspace" v-model="selectedWorkspace" :disabled="busy||dirty">
           <option value="" disabled>Chọn dự án</option><option v-for="w in workspaces" :key="w" :value="w">{{w}}</option>
         </select>
+        <div class="file-toolbar"><label for="new-template">Mẫu dự án</label><select id="new-template" v-model="projectTemplate" :disabled="busy||dirty"><option value="">Trống</option><option value="arithmetic">Công thức số học Rattle</option><option value="loop">Bất biến vòng lặp Rattle</option></select></div>
         <div class="file-toolbar"><label for="new-project">Tạo dự án trống</label><input id="new-project" v-model="projectName" placeholder="my-project" :disabled="busy||dirty"/><button class="secondary" :disabled="!projectName.trim()||busy||dirty" @click="createProject">Tạo dự án</button></div>
         <div class="file-toolbar"><label for="new-file">Tạo file mới</label><input id="new-file" v-model="newPath" placeholder="src/main.ts" :disabled="busy||dirty"/><button class="secondary" :disabled="!newPath.trim()||!workspace||busy||dirty" @click="startCreate">Tạo bản nháp</button></div>
         <div class="file-list"><button v-for="f in files" :key="f.path" class="secondary" :class="{selected:f.path===path}" :disabled="busy||dirty" :aria-label="'Mở file '+f.path" @click="openFile(f.path)"><strong>{{f.path}}</strong><small>{{f.bytes}} B</small></button><p class="hint" v-if="!files.length">Không có file hỗ trợ trong dự án.</p></div>

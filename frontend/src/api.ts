@@ -50,7 +50,7 @@ async function request<T>(path:string, method='GET', body?:unknown, retry=true):
   return response.json() as Promise<T>;
 }
 export const api = {
-  editorProject:(name:string)=>request<{name:string}>('/api/editor/project','POST',{name}),
+  editorProject:(name:string,template?:string)=>request<{name:string}>('/api/editor/project','POST',{name,template:template||null}),
   editorFiles:(workspace:string)=>request<WorkspaceFile[]>('/api/editor/files?'+editorQuery(workspace)),
   editorRead:(workspace:string,path:string)=>request<FileSnapshot>('/api/editor/file?'+editorQuery(workspace,path)),
   editorHistory:(workspace:string,path:string)=>request<FileRevision[]>('/api/editor/history?'+editorQuery(workspace,path)),

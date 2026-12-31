@@ -115,7 +115,7 @@ app.MapPost("/api/proofs/check", async (ProofRequest input, AnTTProofEngine engi
     catch (DirectoryNotFoundException) { return Results.BadRequest(new { error="Workspace not found" }); }
     catch (FileNotFoundException) { return Results.BadRequest(new { error="Proof file not found" }); }
 });
-app.MapPost("/api/editor/project", (CreateProject input, WorkspaceEditor editor) => EditorResult(() => Results.Json(new {name=editor.CreateProject(input.Name)},statusCode:201)));
+app.MapPost("/api/editor/project", (CreateProject input, WorkspaceEditor editor) => EditorResult(() => Results.Json(new {name=editor.CreateProject(input.Name,input.Template)},statusCode:201)));
 app.MapGet("/api/editor/files", (string workspace, WorkspaceEditor editor) =>
     EditorResult(() => Results.Ok(editor.List(workspace))));
 app.MapGet("/api/editor/file", (string workspace, string path, WorkspaceEditor editor) =>
@@ -145,7 +145,7 @@ static IResult EditorResult(Func<IResult> action)
     catch (System.Text.Json.JsonException) { return Results.Json(new {error="history unavailable"},statusCode:503); }
 }
 
-internal sealed record CreateProject(string Name);
+internal sealed record CreateProject(string Name,string? Template=null);
 internal sealed record EditFile(string Workspace, string Path, string Text, string? Revision);
 
 

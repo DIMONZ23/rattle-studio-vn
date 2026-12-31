@@ -1,0 +1,12 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.studio_lib.crate.given use iterative_add-given
+from Prim.Native.Nat use ◌+◌, ◌≤◌
+from std.Path use ◌≡◌
+
+abbrev pub iterative_add {𝓁} : iterative_add-given {𝓁, _}
+iterative_add = record {
+  loop-remaining = λ now. (now.result + now.remaining ≡ now.args.base + now.args.delta) × (now.result + now.remaining ≤ 255);
+  loop-remaining-measure = λ now. now.remaining;
+}

@@ -1,3 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../tests/fixtures/correctness-good/src/lib.rt" LogicalName="Templates.arithmetic.src.lib.rt" />
+    <EmbeddedResource Include="../../tests/fixtures/correctness-good/proofs/Lib.antt" LogicalName="Templates.arithmetic.proofs.Lib.antt" />
+    <EmbeddedResource Include="../../tests/fixtures/loop-good/src/lib.rt" LogicalName="Templates.loop.src.lib.rt" />
+    <EmbeddedResource Include="../../tests/fixtures/loop-good/proofs/Lib.antt" LogicalName="Templates.loop.proofs.Lib.antt" />
+    <EmbeddedResource Include="../../tests/fixtures/loop-good/proofs/Invariants.antt" LogicalName="Templates.loop.proofs.Invariants.antt" />
+  </ItemGroup>
 </Project>
