@@ -23,7 +23,7 @@ internal static class EvidenceCli
     private sealed record BatchEnvelope(int schemaVersion,string kind,string contract,string batchId,Envelope[] runs);
     private static readonly string[] Languages=["javascript","python","csharp"];
     private const string Help=
-        "--cli verify --workspace NAME --language javascript|python|csharp --contract iterative-add-u8-v1|euclidean-divrem-u8-v1|interval-overlap-nibble-v1 [--port 7215] [--out FILE]\n"+
+        "--cli verify --workspace NAME --language javascript|python|csharp --contract iterative-add-u8-v1|euclidean-divrem-u8-v1|interval-overlap-nibble-v1|priority-allocation-u8-v1 [--port 7215] [--out FILE]\n"+
         "--cli replay --workspace NAME --evidence FILE [--port 7215]\n"+
         "--cli inspect --evidence FILE\n"+
         "--cli batch --workspace NAME --contract CONTRACT [--port 7215] [--out FILE]\n"+

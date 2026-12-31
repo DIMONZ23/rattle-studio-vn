@@ -19,5 +19,10 @@
     <EmbeddedResource Include="../../tests/fixtures/interval-good/implementation.mjs" LogicalName="Templates.interval.implementation.mjs" />
     <EmbeddedResource Include="../../tests/fixtures/interval-good/implementation.py" LogicalName="Templates.interval.implementation.py" />
     <EmbeddedResource Include="../../tests/fixtures/interval-good/implementation.cs" LogicalName="Templates.interval.implementation.cs" />
+    <EmbeddedResource Include="../../tests/fixtures/allocation-good/src/lib.rt" LogicalName="Templates.allocation-model.src.lib.rt" />
+    <EmbeddedResource Include="../../tests/fixtures/allocation-good/proofs/Lib.antt" LogicalName="Templates.allocation-model.proofs.Lib.antt" />
+    <EmbeddedResource Include="../../tests/fixtures/allocation-good/implementation.mjs" LogicalName="Templates.allocation.implementation.mjs" />
+    <EmbeddedResource Include="../../tests/fixtures/allocation-good/implementation.py" LogicalName="Templates.allocation.implementation.py" />
+    <EmbeddedResource Include="../../tests/fixtures/allocation-good/implementation.cs" LogicalName="Templates.allocation.implementation.cs" />
   </ItemGroup>
 </Project>

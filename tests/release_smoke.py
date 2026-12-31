@@ -314,4 +314,16 @@ with smoke_tempdir(prefix="rattle-release-") as d:
             check("packaged batch CLI offline integrity matches",code==0 and result["status"]=="IntegrityMatchedOnly" and result["batchId"]==batch_id)
             code,result=installed_cli("batch-replay","--workspace","interval-demo","--evidence",batch_cli,"--port",server.port)
             check("packaged batch CLI replay matches",code==0 and result["status"]=="Matched" and result["batchId"]==batch_id and result["evidenceIds"]==expected_ids)
+            check("installed allocation workspace",server.call("/api/editor/project","POST",{"name":"allocation-demo","template":"allocation"})[0]==201)
+            allocation_file=os.environ.get("RATTLE_STUDIO_EXPECTED_ALLOCATION_FILE")
+            if not allocation_file:raise AssertionError("Provide fresh allocation source evidence")
+            allocation_ids={r["language"]:r["evidenceId"] for r in json.loads(Path(allocation_file).read_text(encoding="utf8")) if r.get("status")=="ReferenceProofAndRuntimeMatch" and r.get("replayStatus")=="NotRequested"}
+            status,allocation=server.call("/api/contracts/batch","POST",{"workspace":"allocation-demo","contract":"priority-allocation-u8-v1"},timeout=2040)
+            check("installed allocation proof and three exact source IDs",status==200 and allocation["status"]=="ReferenceProofAndRuntimeMatch" and allocation["proofInvocations"]==1 and len(allocation_ids)==3 and {row["language"]:row["evidenceId"] for row in allocation["runs"]}==allocation_ids and all(row["runtimeTest"]["checkedPairs"]==65536 and row["runtimeTest"]["mismatches"]==0 and row["before"]==row["after"] for row in allocation["runs"]))
+            allocation_cli=root/"allocation-batch.json"
+            code,result=installed_cli("batch","--workspace","allocation-demo","--contract","priority-allocation-u8-v1","--port",server.port,"--out",allocation_cli)
+            check("installed allocation CLI verifies all three IDs",code==0 and result["evidenceIds"]==allocation_ids and allocation_cli.is_file())
+            allocation_batch_id=result["batchId"]
+            code,result=installed_cli("batch-replay","--workspace","allocation-demo","--evidence",allocation_cli,"--port",server.port)
+            check("installed allocation CLI replays same batch ID",code==0 and result["status"]=="Matched" and result["batchId"]==allocation_batch_id and result["evidenceIds"]==allocation_ids)
 print(f"PACKAGE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)

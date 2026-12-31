@@ -9,8 +9,8 @@ internal static class FormalTemplates
         {
             "arithmetic"=>new[]{"src/lib.rt","proofs/Lib.antt"},
             "loop"=>new[]{"src/lib.rt","proofs/Lib.antt","proofs/Invariants.antt"},
-            "conformance" or "division" or "interval"=>new[]{"implementation.mjs","implementation.py","implementation.cs"},
-            "division-model" or "interval-model"=>new[]{"src/lib.rt","proofs/Lib.antt"},
+            "conformance" or "division" or "interval" or "allocation"=>new[]{"implementation.mjs","implementation.py","implementation.cs"},
+            "division-model" or "interval-model" or "allocation-model"=>new[]{"src/lib.rt","proofs/Lib.antt"},
             _=>throw new ArgumentException("Unknown formal template.")
         };
         var files=template switch
@@ -18,6 +18,7 @@ internal static class FormalTemplates
             "conformance"=>new Dictionary<string,byte[]>(Read("loop"),StringComparer.Ordinal),
             "division"=>new Dictionary<string,byte[]>(Read("division-model"),StringComparer.Ordinal),
             "interval"=>new Dictionary<string,byte[]>(Read("interval-model"),StringComparer.Ordinal),
+            "allocation"=>new Dictionary<string,byte[]>(Read("allocation-model"),StringComparer.Ordinal),
             _=>new Dictionary<string,byte[]>(StringComparer.Ordinal)
         };
         foreach(var path in paths)
