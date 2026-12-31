@@ -48,10 +48,10 @@ with tempfile.TemporaryDirectory(prefix="rattle-cli-") as d:
         finally:fake.shutdown();thread.join()
     base=f"http://127.0.0.1:{port}";token=None
     opener=request.build_opener(request.ProxyHandler({}))
-    def call(path,method="GET",body=None):
+    def call(path,method="GET",body=None,timeout=5):
         h={"Content-Type":"application/json"}
         if token:h["X-Rattle-Session"]=token
-        with opener.open(request.Request(base+path,data=json.dumps(body).encode() if body else None,method=method,headers=h),timeout=5) as r:
+        with opener.open(request.Request(base+path,data=json.dumps(body).encode() if body else None,method=method,headers=h),timeout=timeout) as r:
             return r.code,json.load(r)
     with tempfile.TemporaryFile() as log:
         proc=subprocess.Popen(["dotnet",str(DLL)],env=dict(os.environ,RATTLE_STUDIO_PORT=str(port),RATTLE_STUDIO_WORKSPACE_ROOT=str(workspace)),stdout=log,stderr=subprocess.STDOUT)
@@ -134,6 +134,39 @@ with tempfile.TemporaryDirectory(prefix="rattle-cli-") as d:
                 check("batch mutant never publishes a partial artifact",status(r,3,"RuntimeMismatch") and r[1]["language"]=="python" and r[1]["counterexample"] is not None and not failed.exists() and r[1].get("batchId") is None)
             finally:py.write_bytes(py_bytes)
             check("batch original source restores identical result",status(cli(*batch_replay),0,"Matched"))
+            # Browser/CLI consume exactly the same format. Preserve raw bytes for duplicate-key checks.
+            def inspect_raw(data,auth=True):
+                h={"Content-Type":"application/json"}
+                if auth:h["X-Rattle-Session"]=token
+                req=request.Request(base+"/api/contracts/portable-inspect",data=data,headers=h,method="POST")
+                try:r=opener.open(req,timeout=10)
+                except error.HTTPError as exc:r=exc
+                with r:
+                    raw=r.read()
+                    return r.code,json.loads(raw) if raw and "json" in r.headers.get("Content-Type","") else None
+            check("portable inspection requires session",inspect_raw(original,False)[0]==401)
+            check("portable inspection rejects oversized raw request",inspect_raw(b" "*65537)[0]==413)
+            check("portable inspection rejects malformed JSON",inspect_raw(b'{"schemaVersion":')[0]==400)
+            check("portable inspection rejects duplicate keys",inspect_raw(original_batch.replace(b'"schemaVersion": 1',b'"schemaVersion": 1, "schemaVersion": 1',1))[0]==400)
+            inspect_status,inspected=inspect_raw(original)
+            check("single CLI evidence imports with integrity only",inspect_status==200 and inspected["status"]=="IntegrityMatchedOnly" and inspected["kind"]=="single" and inspected["evidenceId"]==json.loads(original)["evidenceId"] and "modelProof" not in inspected)
+            inspect_status,inspected=inspect_raw(original_batch)
+            check("batch CLI evidence imports with all three IDs",inspect_status==200 and inspected["status"]=="IntegrityMatchedOnly" and inspected["kind"]=="multi-runtime" and inspected["evidenceIds"]==ids and inspected["batchId"]==json.loads(original_batch)["batchId"])
+            mixed=json.loads(original_batch);mixed["runs"][1]["identity"]["theoremSha"]="0"*64;mixed["runs"][1]["evidenceId"]=digest(mixed["runs"][1]["identity"]);mixed["batchId"]=batch_digest(mixed)
+            check("raw API rejects self-consistent mixed proof identities",inspect_raw(json.dumps(mixed).encode())[0]==400)
+            single_code,single=call("/api/contracts/check","POST",{"workspace":"division","language":"javascript","contract":CONTRACT},timeout=1860)
+            check("actual single API includes exact CLI envelope",single_code==200 and single["portableEvidence"]==json.loads(original))
+            browser_file=root/"browser-single.json";browser_file.write_text(json.dumps(single["portableEvidence"]),encoding="utf8")
+            check("CLI accepts browser single envelope",status(cli("inspect","--evidence",browser_file),0,"IntegrityMatchedOnly"))
+            batch_code,batch_result=call("/api/contracts/batch","POST",{"workspace":"interval","contract":interval},timeout=2040)
+            check("actual batch API includes exact CLI envelope",batch_code==200 and batch_result["portableEvidence"]==json.loads(original_batch))
+            browser_batch=root/"browser-batch.json";browser_batch.write_text(json.dumps(batch_result["portableEvidence"]),encoding="utf8")
+            check("CLI accepts browser batch envelope",status(cli("batch-inspect","--evidence",browser_batch),0,"IntegrityMatchedOnly"))
+            py.write_bytes(py_bytes.replace(b"return sum(1 for x in range(16) if s1 <= x < e1 and s2 <= x < e2)",b"return 0"))
+            try:
+                _,bad_result=call("/api/contracts/batch","POST",{"workspace":"interval","contract":interval},timeout=2040)
+                check("failing actual batch exposes no portable envelope",bad_result["status"]=="RuntimeMismatch" and "portableEvidence" not in bad_result)
+            finally:py.write_bytes(py_bytes)
             print(f"CLI EVIDENCE TOTAL {passed} PASS {passed} FAIL 0",flush=True)
         finally:
             proc.terminate()

@@ -1,6 +1,7 @@
 
 
 using System.Diagnostics;
+using System.Text.Json.Serialization;
 
 namespace RattleStudio.Core;
 
@@ -10,13 +11,21 @@ public sealed record ContractSources(string ModelSourceSha,ConformanceSource Imp
 public sealed record ContractEvidenceResult(ContractRunStatus Status,string Contract,string Language,
     string ReferenceModelSha,ContractSources? Before,ContractSources? After,
     RattleProofResult? ModelProof,ConformanceResult? RuntimeTest,string? EvidenceId,
-    EvidenceReplayStatus ReplayStatus,string? ExpectedEvidenceId,DateTimeOffset CompletedAt,string Detail);
+    EvidenceReplayStatus ReplayStatus,string? ExpectedEvidenceId,DateTimeOffset CompletedAt,string Detail)
+{
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public Envelope? PortableEvidence=>RattleStudio.Core.PortableEvidence.Create(this);
+}
 
 public sealed record BatchRuntimeEvidence(string Language,ContractSources Before,ContractSources? After,
     ConformanceResult? RuntimeTest,string? EvidenceId);
 public sealed record ContractBatchResult(ContractRunStatus Status,string Contract,string ReferenceModelSha,
     RattleProofResult? ModelProof,IReadOnlyList<BatchRuntimeEvidence> Runs,int ProofInvocations,
-    TimeSpan Duration,DateTimeOffset CompletedAt,string Detail);
+    TimeSpan Duration,DateTimeOffset CompletedAt,string Detail)
+{
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public BatchEnvelope? PortableEvidence=>RattleStudio.Core.PortableEvidence.Create(this);
+}
 
 /// <summary>Connects a fresh proof of the fixed reference model with a fresh independent finite runtime test.
 /// No equivalence theorem for the non-Rattle implementation is claimed.</summary>
