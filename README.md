@@ -20,6 +20,8 @@ Studio phân biệt **đạt**, **không đạt**, **bị chặn**, **chưa hoà
 - [Báo cáo module kiểm chứng công thức](docs/reports/formal-correctness.md)
 - [Thuật toán vòng lặp và mẫu dự án](docs/formal-algorithms.md)
 - [Báo cáo module thuật toán](docs/reports/formal-algorithms.md)
+- [Đối chiếu công thức C#/JS/Python](docs/framework-conformance.md)
+- [Báo cáo Runtime Conformance](docs/reports/framework-conformance.md)
 
 ## Kiến trúc
 

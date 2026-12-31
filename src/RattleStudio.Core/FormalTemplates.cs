@@ -9,9 +9,10 @@ internal static class FormalTemplates
         {
             "arithmetic"=>new[]{"src/lib.rt","proofs/Lib.antt"},
             "loop"=>new[]{"src/lib.rt","proofs/Lib.antt","proofs/Invariants.antt"},
+            "conformance"=>new[]{"implementation.mjs","implementation.py","implementation.cs"},
             _=>throw new ArgumentException("Unknown formal template.")
         };
-        var files=new Dictionary<string,byte[]>(StringComparer.Ordinal);
+        var files=template=="conformance"?new Dictionary<string,byte[]>(Read("loop"),StringComparer.Ordinal):new Dictionary<string,byte[]>(StringComparer.Ordinal);
         foreach(var path in paths)
         {
             var resource="Templates."+template+"."+path.Replace('/','.');

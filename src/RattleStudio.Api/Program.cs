@@ -24,6 +24,7 @@ builder.Services.AddSingleton(new AnTTOptions(Environment.GetEnvironmentVariable
 builder.Services.AddSingleton<AnTTProofEngine>();
 builder.Services.AddSingleton(new RattleOptions(Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_ROOT"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_BAZEL_EXECUTABLE"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_SHA256"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_STAGE"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_RATTLE_BAZEL_CACHE"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_DISTRO"),Environment.GetEnvironmentVariable("RATTLE_STUDIO_ANTT_WSL_USER")));
 builder.Services.AddSingleton<RattleProofEngine>();
+builder.Services.AddSingleton<FiniteConformanceEngine>();
 builder.Services.AddSingleton(sp => new JobScheduler(sp.GetRequiredService<WorkspaceCatalog>(),timeout:TimeSpan.FromSeconds(timeoutSeconds),historyStore:new JobHistoryStore(workspaceRoot)));
 var app = builder.Build();
 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -105,6 +106,19 @@ app.MapPost("/api/proofs/rattle", async (RattleRequest input,RattleProofEngine e
     catch(UnauthorizedAccessException){return Results.StatusCode(403);}
 });
 
+app.MapGet("/api/conformance/source", (string workspace,string language,FiniteConformanceEngine engine)=>
+    EditorResult(()=>Results.Ok(engine.InspectSource(workspace,language))));
+app.MapPost("/api/conformance/check",async(ConformanceRequest input,FiniteConformanceEngine engine,CancellationToken ct)=>{
+    try {
+        var result=await engine.CheckAsync(input.Workspace,input.Language,ct);
+        return result.Status==ConformanceStatus.Busy?Results.Json(result,statusCode:429):Results.Ok(result);
+    }
+    catch(ArgumentException){return Results.BadRequest(new{error="Invalid conformance workspace or language"});}
+    catch(FileNotFoundException){return Results.NotFound(new{error="Implementation file not found"});}
+    catch(DirectoryNotFoundException){return Results.NotFound(new{error="Workspace not found"});}
+    catch(IOException){return Results.Json(new{error="Source access failed"},statusCode:503);}
+    catch(UnauthorizedAccessException){return Results.StatusCode(403);}
+});
 app.MapPost("/api/proofs/check", async (ProofRequest input, AnTTProofEngine engine, CancellationToken ct) => {
     if (string.IsNullOrWhiteSpace(input.Workspace) || string.IsNullOrWhiteSpace(input.File)) return Results.BadRequest(new { error="workspace and file are required" });
     try {
@@ -152,3 +166,5 @@ internal sealed record EditFile(string Workspace, string Path, string Text, stri
 internal sealed record SubmitJob(string Workspace, string AdapterId);
 internal sealed record ProofRequest(string Workspace, string File);
 internal sealed record RattleRequest(string Workspace);
+
+internal sealed record ConformanceRequest(string Workspace,string Language);
