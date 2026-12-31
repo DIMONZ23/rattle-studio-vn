@@ -6,7 +6,7 @@ from urllib.parse import quote
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
-if len(sys.argv)!=2:raise SystemExit("usage: release_smoke.py <candidate.zip>")
+if len(sys.argv) not in (2,3):raise SystemExit("usage: release_smoke.py <candidate.zip> [engine.tar.gz]")
 archive=Path(sys.argv[1]).resolve()
 pwsh=shutil.which("pwsh") or shutil.which("powershell")
 if not pwsh:raise RuntimeError("PowerShell required")
@@ -35,6 +35,12 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
         z.extractall(extracted)
     manifest=json.loads((extracted/"manifest.json").read_text(encoding="utf8"))
     check("manifest runtime and engine boundary",manifest["commit"] and manifest["runtime"]=="10.0.16" and manifest["selfContained"] is True and manifest["engineBundled"] is False)
+    if "engineArtifact" in manifest:
+        engine=manifest["engineArtifact"]
+        check("separate engine reference and guide included",engine["platform"]=="linux-x64" and engine["stage"]=="final" and engine["compilerSha256"]=="f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0" and (extracted/"ENGINE-README.md").is_file())
+        if len(sys.argv)!=3:raise RuntimeError("verify referenced engine archive explicitly")
+        engine_archive=Path(sys.argv[2]).resolve()
+        check("exact engine archive digest matches package reference",engine_archive.name==engine["fileName"] and sha(engine_archive)==engine["sha256"])
     verify=extracted/"Verify-Package.ps1"
     r=ps(verify,"-PackageRoot",extracted)
     check("extracted package verifies all files",r.returncode==0)
@@ -60,7 +66,11 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
     system=Path(os.environ["WINDIR"])
     restricted=str(system/"System32")+os.pathsep+str(system)
     check("SDK absent from restricted PATH",shutil.which("dotnet",path=restricted) is None)
-    env=dict(os.environ,PATH=restricted,DOTNET_ROOT="",DOTNET_ROOT_X64="",RATTLE_STUDIO_ANTT_EXECUTABLE="",RATTLE_STUDIO_ANTT_WSL_DISTRO="",RATTLE_STUDIO_ANTT_WSL_USER="")
+    engine_keys=("RATTLE_STUDIO_RATTLE_ROOT","RATTLE_STUDIO_BAZEL_EXECUTABLE","RATTLE_STUDIO_RATTLE_SHA256",
+                 "RATTLE_STUDIO_RATTLE_STAGE","RATTLE_STUDIO_RATTLE_BAZEL_CACHE","RATTLE_STUDIO_RATTLE_TIMEOUT_SECONDS",
+                 "RATTLE_STUDIO_ANTT_EXECUTABLE","RATTLE_STUDIO_ANTT_WSL_DISTRO","RATTLE_STUDIO_ANTT_WSL_USER")
+    env=dict(os.environ,PATH=restricted,DOTNET_ROOT="",DOTNET_ROOT_X64="")
+    for key in engine_keys:env.pop(key,None)
     class Running:
         def __init__(self,runner_env=None):self.port=free_port();self.env=env if runner_env is None else runner_env
         def __enter__(self):
@@ -83,11 +93,11 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
                 subprocess.run([str(system/"System32/taskkill.exe"),"/PID",str(self.process.pid),"/T","/F"],capture_output=True,timeout=15)
                 self.process.wait(timeout=15)
             self.log.close()
-        def call(self,path,method="GET",data=None,authorized=True):
+        def call(self,path,method="GET",data=None,authorized=True,timeout=3):
             header={"Content-Type":"application/json"}
             if authorized and self.token:header["X-Rattle-Session"]=self.token
             req=request.Request(f"http://127.0.0.1:{self.port}"+path,data=None if data is None else json.dumps(data).encode(),headers=header,method=method)
-            try:res=opener.open(req,timeout=3)
+            try:res=opener.open(req,timeout=timeout)
             except error.HTTPError as exc:res=exc
             with res:
                 raw=res.read()
@@ -159,4 +169,41 @@ with tempfile.TemporaryDirectory(prefix="rattle-release-") as d:
             check("Unicode stdout/stderr sentinels preserved "+expected,out in logs and err in logs and not "\ufffd" in logs)
         run_unicode("Passed")
         run_unicode("Failed")
+    # Explicit portable engine acceptance: same installed Windows app, no SDK, actual verified Linux/WSL engine.
+    if os.environ.get("RATTLE_STUDIO_PACKAGE_ENGINE_SMOKE")=="1":
+        if "engineArtifact" not in manifest:raise AssertionError("engine reference required")
+        engine_env=dict(env)
+        for key in engine_keys:
+            if key in os.environ:engine_env[key]=os.environ[key]
+        if engine_env.get("RATTLE_STUDIO_RATTLE_STAGE")!="final" or engine_env.get("RATTLE_STUDIO_RATTLE_SHA256")!=manifest["engineArtifact"]["compilerSha256"]:
+            raise AssertionError("configure exact referenced final engine")
+        shutil.copytree(ROOT/"tests/fixtures/rattle-lib-good",workspace/"rattle-good")
+        shutil.copytree(ROOT/"tests/fixtures/rattle-lib-bad",workspace/"rattle-bad")
+        shutil.copytree(ROOT/"tests/fixtures/antt-good",workspace/"antt-good")
+        if engine_env.get("RATTLE_STUDIO_ANTT_WSL_DISTRO"):
+            distro=engine_env["RATTLE_STUDIO_ANTT_WSL_DISTRO"]
+            linux_user=engine_env["RATTLE_STUDIO_ANTT_WSL_USER"]
+            identity=subprocess.run([str(system/"System32/wsl.exe"),"-d",distro,"-u",linux_user,"--exec","/usr/bin/id","-u"],capture_output=True,timeout=20)
+            check("explicit configured WSL identity is non-root",identity.returncode==0 and identity.stdout.decode("utf8",errors="replace").strip().isdecimal() and int(identity.stdout.decode("utf8").strip())>0)
+            print("WSL acceptance",distro,linux_user,engine_env["RATTLE_STUDIO_RATTLE_ROOT"],flush=True)
+            bad_env=dict(engine_env,RATTLE_STUDIO_ANTT_WSL_DISTRO="RattleStudio-Missing-"+root.name)
+            with Running(bad_env) as server:
+                status,bad_probe=server.call("/api/rattle/engine",timeout=30)
+                check("missing configured WSL distro does not fall back",status==200 and bad_probe["ready"] is False)
+                status,bad_antt=server.call("/api/engine",timeout=30)
+                check("AnTT missing distro also not ready",status==200 and bad_antt["anTTReady"] is False)
+        with Running(engine_env) as server:
+            status,probe=server.call("/api/rattle/engine",timeout=30)
+            check("installed app probes exact referenced compiler under Unicode path",status==200 and probe["ready"] and probe["stage"]=="final" and probe["compilerSha"]==manifest["engineArtifact"]["compilerSha256"])
+            status,antt=server.call("/api/engine",timeout=30)
+            check("installed app probes actual AnTT",status==200 and antt["anTTReady"])
+            status,antt=server.call("/api/proofs/check","POST",{"workspace":"antt-good","file":"Lib.antt"},timeout=180)
+            check("installed app real AnTT proof",status==200 and antt["assessment"]["status"]=="AcceptedClean")
+            limit=int(engine_env.get("RATTLE_STUDIO_RATTLE_TIMEOUT_SECONDS","1800"))+60
+            status,good=server.call("/api/proofs/rattle","POST",{"workspace":"rattle-good"},timeout=limit)
+            if status!=200 or good["status"]!="CheckedLibrary":print("RATTLE PACKAGE GOOD",json.dumps(good,ensure_ascii=False),flush=True)
+            check("installed app whole library checked with theorem and typing",status==200 and good["status"]=="CheckedLibrary" and good["exitCode"]==0 and all(len(good.get(k) or "")==64 for k in ("sourceSha","theoremSha","typingSha")) and good["compilerSha"]==manifest["engineArtifact"]["compilerSha256"])
+            status,bad=server.call("/api/proofs/rattle","POST",{"workspace":"rattle-bad"},timeout=limit)
+            if status!=200 or bad["status"]!="Rejected":print("RATTLE PACKAGE BAD",json.dumps(bad,ensure_ascii=False),flush=True)
+            check("installed app rejects actual counterexample",status==200 and bad["status"]=="Rejected" and bad["exitCode"]==1 and "The hypotheses hold, and the goal fails" in bad["detail"] and bad["sourceSha"]!=good["sourceSha"])
 print(f"PACKAGE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)
