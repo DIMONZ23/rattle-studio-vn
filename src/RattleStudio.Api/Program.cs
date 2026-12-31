@@ -135,6 +135,17 @@ app.MapPost("/api/contracts/check",async(ContractEvidenceRequest input,ContractE
     catch(IOException){return Results.Json(new{error="Source access failed"},statusCode:503);}
     catch(UnauthorizedAccessException){return Results.StatusCode(403);}
 });
+app.MapPost("/api/contracts/batch",async(ContractBatchRequest input,ContractEvidenceEngine engine,CancellationToken ct)=>{
+    try{
+        var result=await engine.CheckBatchAsync(input.Workspace,ct,input.Contract);
+        return result.Status==ContractRunStatus.Busy?Results.Json(result,statusCode:429):Results.Ok(result);
+    }
+    catch(ArgumentException){return Results.BadRequest(new{error="Invalid contract workspace or contract"});}
+    catch(FileNotFoundException){return Results.NotFound(new{error="Required model or implementation missing"});}
+    catch(DirectoryNotFoundException){return Results.NotFound(new{error="Workspace not found"});}
+    catch(IOException){return Results.Json(new{error="Source access failed"},statusCode:503);}
+    catch(UnauthorizedAccessException){return Results.StatusCode(403);}
+});
 app.MapPost("/api/proofs/check", async (ProofRequest input, AnTTProofEngine engine, CancellationToken ct) => {
     if (string.IsNullOrWhiteSpace(input.Workspace) || string.IsNullOrWhiteSpace(input.File)) return Results.BadRequest(new { error="workspace and file are required" });
     try {
@@ -187,3 +198,5 @@ internal sealed record RattleRequest(string Workspace);
 internal sealed record ConformanceRequest(string Workspace,string Language,string? Contract=null);
 
 internal sealed record ContractEvidenceRequest(string Workspace,string Language,string? ExpectedEvidenceId=null,string? Contract=null);
+
+internal sealed record ContractBatchRequest(string Workspace,string? Contract=null);
