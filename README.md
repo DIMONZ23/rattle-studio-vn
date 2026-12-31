@@ -29,6 +29,7 @@ Studio phân biệt **đạt**, **không đạt**, **bị chặn**, **chưa hoà
 - [Hợp đồng phép chia Euclid](docs/euclidean-contract.md)
 - [Báo cáo nghiệm thu RC5 (31/12/2026)](docs/reports/euclidean-contract.md)
 - [CLI kiểm chứng và replay](docs/cli-evidence.md)
+- [Báo cáo nghiệm thu RC6](docs/reports/cli-evidence.md)
 
 ## Kiến trúc
 
@@ -109,13 +110,13 @@ Các bài kiểm tra tích hợp thực tế và điều kiện môi trường �
 - [Rattle Engine](docs/rattle-engine.md)
 - [Portable Toolchain Release](docs/reports/portable-toolchain-release.md)
 
-[Báo cáo nghiệm thu RC5 ngày 31/12/2026](docs/reports/euclidean-contract.md):
+[Báo cáo nghiệm thu RC6 ngày 31/12/2026](docs/reports/cli-evidence.md):
 
 | Phạm vi | Kết quả |
 | --- | ---: |
-| Hồi quy đầy đủ (gồm 15 Chrome E2E) | 340/340 PASS |
-| Package Windows RC5 | 48/48 PASS |
-| Nâng cấp RC2 → RC5, restart | 16/16 PASS |
+| Hồi quy đầy đủ (gồm 15 Chrome E2E) | 365/365 PASS |
+| Package Windows RC6 | 54/54 PASS |
+| Nâng cấp RC2 → RC6, restart | 16/16 PASS |
 
 Các nhóm nghiệm thu có kiểm tra lặp lại, không cộng thành số test duy nhất. Candidate đã kiểm tra trên máy phát triển; chưa kiểm tra Windows OS sạch trên máy khác và chưa phát hành bộ cài. Chưa tuyên bố Microsoft.Testing.Platform, mọi phiên bản framework hoặc thực thi toàn bộ chương trình là đã được kiểm chứng.
 
