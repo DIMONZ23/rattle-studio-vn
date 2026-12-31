@@ -113,13 +113,13 @@ Các bài kiểm tra tích hợp thực tế và điều kiện môi trường �
 - [Rattle Engine](docs/rattle-engine.md)
 - [Portable Toolchain Release](docs/reports/portable-toolchain-release.md)
 
-[Báo cáo nghiệm thu RC13 ngày 31/12/2026](docs/reports/verification-campaign.md):
+[Báo cáo nghiệm thu RC14 ngày 31/12/2026](docs/reports/release-handoff.md):
 
 | Phạm vi | Kết quả |
 | --- | ---: |
-| Hồi quy đầy đủ (gồm 19 Chrome E2E) | 493/493 PASS |
-| Package Windows RC13 | 75/75 PASS |
-| Nâng cấp RC2 → RC13, restart | 16/16 PASS |
+| Hồi quy đầy đủ (gồm 19 Chrome E2E) | 508/508 PASS |
+| Package Windows RC14 | 75/75 PASS |
+| Nâng cấp RC2 → RC14, restart | 16/16 PASS |
 
 Các nhóm nghiệm thu có kiểm tra lặp lại, không cộng thành số test duy nhất. Candidate đã kiểm tra trên máy phát triển; chưa kiểm tra Windows OS sạch trên máy khác và chưa phát hành bộ cài. Chưa tuyên bố Microsoft.Testing.Platform, mọi phiên bản framework hoặc thực thi toàn bộ chương trình là đã được kiểm chứng.
 
