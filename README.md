@@ -24,6 +24,7 @@ Studio phân biệt **đạt**, **không đạt**, **bị chặn**, **chưa hoà
 - [Báo cáo Runtime Conformance](docs/reports/framework-conformance.md)
 - [Bằng chứng tổng hợp và replay](docs/contract-evidence.md)
 - [Báo cáo Contract Evidence Replay](docs/reports/contract-evidence-replay.md)
+- [Tái lập kiểm chứng và nghiệm thu bản đóng gói](docs/reproducible-verification.md)
 
 ## Kiến trúc
 
