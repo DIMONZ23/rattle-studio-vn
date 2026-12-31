@@ -1,7 +1,10 @@
+export interface PortableEnvelope {schemaVersion:number;evidenceId:string;identity:{contract:string;language:string;[key:string]:unknown}}
+export interface PortableBatchEnvelope {schemaVersion:number;kind:'multi-runtime';contract:string;batchId:string;runs:PortableEnvelope[]}
+export interface PortableInspection {status:'IntegrityMatchedOnly';kind:'single'|'multi-runtime';contract:string;language:string|null;evidenceId:string|null;batchId:string|null;evidenceIds:Record<string,string>|null}
 export interface ContractSources {modelSourceSha:string;implementation:ConformanceSource}
 export interface BatchRuntimeEvidence {language:string;before:ContractSources;after:ContractSources|null;runtimeTest:ConformanceResult|null;evidenceId:string|null}
-export interface ContractBatchResult {status:string;contract:string;referenceModelSha:string;modelProof:RattleResult|null;runs:BatchRuntimeEvidence[];proofInvocations:number;duration:string;completedAt:string;detail:string}
-export interface ContractEvidenceResult {status:string;contract:string;language:string;referenceModelSha:string;before:ContractSources|null;after:ContractSources|null;modelProof:RattleResult|null;runtimeTest:ConformanceResult|null;evidenceId:string|null;replayStatus:string;expectedEvidenceId:string|null;completedAt:string;detail:string}
+export interface ContractBatchResult {status:string;contract:string;referenceModelSha:string;modelProof:RattleResult|null;runs:BatchRuntimeEvidence[];proofInvocations:number;duration:string;completedAt:string;detail:string;portableEvidence?:PortableBatchEnvelope}
+export interface ContractEvidenceResult {status:string;contract:string;language:string;referenceModelSha:string;before:ContractSources|null;after:ContractSources|null;modelProof:RattleResult|null;runtimeTest:ConformanceResult|null;evidenceId:string|null;replayStatus:string;expectedEvidenceId:string|null;completedAt:string;detail:string;portableEvidence?:PortableEnvelope}
 export interface ConformanceSource {path:string;sha256:string}
 export interface ConformanceResult {status:string;contract:string;language:string;runtimeVersion:string|null;source:ConformanceSource|null;harnessSha:string|null;modelSourceSha:string;expectedPairs:number;checkedPairs:number;mismatches:number|null;counterexample:{base:number;delta:number;expected:number|null;actual:string}|null;outputSha:string|null;exitCode:number|null;duration:string;detail:string|null}
 export interface RattleAvailability {ready:boolean;compilerSha:string|null;stage:string|null;upstreamPin:string|null;detail:string|null}
@@ -55,7 +58,16 @@ async function request<T>(path:string, method='GET', body?:unknown, retry=true):
   if(!response.ok) throw new ApiError(response.status,response.status===429?'Hàng đợi đang đầy. Thử lại sau.':response.status===400?'Workspace hoặc adapter không hợp lệ.':`Yêu cầu không thành công (HTTP ${response.status}).`);
   return response.json() as Promise<T>;
 }
+async function inspectPortable(bytes:ArrayBuffer,retry=true):Promise<PortableInspection>{
+  if(!token)await session();
+  const response=await fetch('/api/contracts/portable-inspect',{method:'POST',cache:'no-store',headers:{'X-Rattle-Session':token,'Content-Type':'application/json'},body:bytes});
+  if(response.status===401&&retry){token='';await session();return inspectPortable(bytes,false)}
+  if(!response.ok)throw new ApiError(response.status,'Evidence không hợp lệ hoặc không thể kiểm tra.');
+  return response.json() as Promise<PortableInspection>
+}
 export const api = {
+  inspectPortable,
+
   editorProject:(name:string,template?:string)=>request<{name:string}>('/api/editor/project','POST',{name,template:template||null}),
   editorFiles:(workspace:string)=>request<WorkspaceFile[]>('/api/editor/files?'+editorQuery(workspace)),
   editorRead:(workspace:string,path:string)=>request<FileSnapshot>('/api/editor/file?'+editorQuery(workspace,path)),

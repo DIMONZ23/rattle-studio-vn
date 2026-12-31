@@ -326,4 +326,9 @@ with smoke_tempdir(prefix="rattle-release-") as d:
             allocation_batch_id=result["batchId"]
             code,result=installed_cli("batch-replay","--workspace","allocation-demo","--evidence",allocation_cli,"--port",server.port)
             check("installed allocation CLI replays same batch ID",code==0 and result["status"]=="Matched" and result["batchId"]==allocation_batch_id and result["evidenceIds"]==allocation_ids)
+            check("installed API and CLI allocation envelopes exactly match",allocation["portableEvidence"]==json.loads(allocation_cli.read_text(encoding="utf8")))
+            status,inspected=server.call("/api/contracts/portable-inspect","POST",interval["portableEvidence"])
+            check("installed single portable inspection is integrity only",status==200 and inspected["status"]=="IntegrityMatchedOnly" and inspected["evidenceId"]==interval_id)
+            status,inspected=server.call("/api/contracts/portable-inspect","POST",allocation["portableEvidence"])
+            check("installed batch portable inspection matches CLI evidence",status==200 and inspected["status"]=="IntegrityMatchedOnly" and inspected["batchId"]==allocation_batch_id and inspected["evidenceIds"]==allocation_ids)
 print(f"PACKAGE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)

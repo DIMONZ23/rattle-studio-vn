@@ -1,6 +1,4 @@
 using System.Net;
-using System.Security.Cryptography;
-using System.Text;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -12,16 +10,7 @@ internal static class EvidenceCli
     {
         Converters={new JsonStringEnumConverter()}
     };
-    private static readonly JsonSerializerOptions Strict=new()
-    {
-        UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,
-        RespectRequiredConstructorParameters=true,
-        AllowDuplicateProperties=false
-    };
     private static readonly JsonSerializerOptions Indented=new(){WriteIndented=true};
-    private sealed record Envelope(int schemaVersion,string evidenceId,ContractEvidenceIdentity identity);
-    private sealed record BatchEnvelope(int schemaVersion,string kind,string contract,string batchId,Envelope[] runs);
-    private static readonly string[] Languages=["javascript","python","csharp"];
     private const string Help=
         "--cli verify --workspace NAME --language javascript|python|csharp --contract iterative-add-u8-v1|euclidean-divrem-u8-v1|interval-overlap-nibble-v1|priority-allocation-u8-v1 [--port 7215] [--out FILE]\n"+
         "--cli replay --workspace NAME --evidence FILE [--port 7215]\n"+
@@ -66,9 +55,8 @@ internal static class EvidenceCli
             try
             {
                 using var input=new FileStream(evidencePath,FileMode.Open,FileAccess.Read,FileShare.Read);
-                if(input.Length>65536)return Emit(5,"InvalidEvidence");
-                expectedBatch=JsonSerializer.Deserialize<BatchEnvelope>(input,Strict);
-                if(expectedBatch is null||!ValidBatch(expectedBatch))return Emit(5,"InvalidEvidence");
+                expectedBatch=PortableEvidence.ReadBatch(input);
+                if(expectedBatch is null)return Emit(5,"InvalidEvidence");
             }
             catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
             {return Emit(5,"InvalidEvidence");}
@@ -90,9 +78,8 @@ internal static class EvidenceCli
             try
             {
                 using var input=new FileStream(evidencePath,FileMode.Open,FileAccess.Read,FileShare.Read);
-                if(input.Length>65536)return Emit(5,"InvalidEvidence");
-                expected=JsonSerializer.Deserialize<Envelope>(input,Strict);
-                if(expected is null||!Valid(expected))return Emit(5,"InvalidEvidence");
+                expected=PortableEvidence.ReadSingle(input);
+                if(expected is null)return Emit(5,"InvalidEvidence");
             }
             catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
             {return Emit(5,"InvalidEvidence");}
@@ -146,16 +133,8 @@ internal static class EvidenceCli
                 result.ExpectedEvidenceId!=expected?.evidenceId)return Emit(4,"InvalidVerificationResponse");
             if(result.Status==ContractRunStatus.RuntimeMismatch)return Emit(3,"RuntimeMismatch",counterexample:result.RuntimeTest?.Counterexample);
             if(result.Status!=ContractRunStatus.ReferenceProofAndRuntimeMatch)return Emit(4,result.Status.ToString());
-            var proof=result.ModelProof;var runtime=result.RuntimeTest;
-            if(proof is null||runtime is null||proof.Status!=RattleProofStatus.CheckedLibrary||
-                runtime.Status!=ConformanceStatus.MatchedFiniteDomain||runtime.Contract!=contract||runtime.Language!=language||
-                runtime.ModelSourceSha!=proof.SourceSha||proof.Snapshot?.SourceSha!=proof.SourceSha||
-                result.Before is null||result.After!=result.Before||result.Before.Implementation!=runtime.Source||
-                result.Before.ModelSourceSha!=proof.SourceSha||result.ReferenceModelSha!=proof.SourceSha)
-                return Emit(4,"InvalidVerificationResponse");
-            var identity=ContractEvidenceIdentity.FromResults(proof,runtime);
-            if(!identity.IsComplete()||result.EvidenceId!=identity.Digest())return Emit(4,"InvalidVerificationResponse");
-            var envelope=new Envelope(1,identity.Digest(),identity);
+            var envelope=PortableEvidence.Create(result);
+            if(envelope is null)return Emit(4,"InvalidVerificationResponse");
             if(expected is not null)
             {
                 var matched=envelope.evidenceId==expected.evidenceId;
@@ -195,25 +174,8 @@ internal static class EvidenceCli
             return EmitBatch(3,"RuntimeMismatch",language:mismatch?.Language,counterexample:mismatch?.RuntimeTest?.Counterexample);
         }
         if(result.Status!=ContractRunStatus.ReferenceProofAndRuntimeMatch)return Emit(4,result.Status.ToString());
-        var proof=result.ModelProof;
-        if(proof is null||proof.Status!=RattleProofStatus.CheckedLibrary||result.ProofInvocations!=1||
-            proof.SourceSha!=result.ReferenceModelSha||proof.Snapshot?.SourceSha!=proof.SourceSha||
-            result.Runs is null||result.Runs.Count!=Languages.Length)return Emit(4,"InvalidVerificationResponse");
-        var rows=new List<Envelope>();
-        for(var i=0;i<Languages.Length;i++)
-        {
-            var row=result.Runs[i];var runtime=row?.RuntimeTest;
-            if(row is null||runtime is null||row.Language!=Languages[i]||runtime.Language!=row.Language||
-                runtime.Status!=ConformanceStatus.MatchedFiniteDomain||runtime.Contract!=contract||
-                runtime.ModelSourceSha!=proof.SourceSha||row.Before is null||row.After!=row.Before||
-                row.Before.ModelSourceSha!=proof.SourceSha||row.Before.Implementation!=runtime.Source)
-                return Emit(4,"InvalidVerificationResponse");
-            var identity=ContractEvidenceIdentity.FromResults(proof,runtime);
-            if(!identity.IsComplete()||row.EvidenceId!=identity.Digest())return Emit(4,"InvalidVerificationResponse");
-            rows.Add(new(1,identity.Digest(),identity));
-        }
-        var envelope=new BatchEnvelope(1,"multi-runtime",contract,BatchDigest(contract,rows),rows.ToArray());
-        if(!ValidBatch(envelope))return Emit(4,"InvalidVerificationResponse");
+        var envelope=PortableEvidence.Create(result);
+        if(envelope is null)return Emit(4,"InvalidVerificationResponse");
         if(expected is not null)
         {
             var matched=expected.batchId==envelope.batchId;
@@ -228,28 +190,6 @@ internal static class EvidenceCli
         return EmitBatch(0,"ReferenceProofAndRuntimeMatch",envelope);
     }
 
-    // Tagged, fixed-order digest over the three independently validated identity digests.
-    private static string BatchDigest(string contract,IEnumerable<Envelope> rows)=>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            "rattle-multi-runtime-v1\n"+contract+"\n"+string.Join("\n",rows.Select(row=>row.evidenceId))))).ToLowerInvariant();
-
-    private static bool ValidBatch(BatchEnvelope envelope)
-    {
-        if(envelope.schemaVersion!=1||envelope.kind!="multi-runtime"||envelope.runs is null||
-            envelope.runs.Length!=Languages.Length)return false;
-        for(var i=0;i<Languages.Length;i++)
-        {
-            var row=envelope.runs[i];
-            if(row is null||!Valid(row)||row.identity.contract!=envelope.contract||row.identity.language!=Languages[i])return false;
-        }
-        var first=envelope.runs[0].identity;
-        if(envelope.runs.Any(row=>row.identity.modelSourceSha!=first.modelSourceSha||
-            row.identity.compilerSha!=first.compilerSha||row.identity.stage!=first.stage||
-            row.identity.pin!=first.pin||row.identity.theoremSha!=first.theoremSha||
-            row.identity.typingSha!=first.typingSha||row.identity.scope!=first.scope))return false;
-        return envelope.batchId==BatchDigest(envelope.contract,envelope.runs);
-    }
-
     private static int EmitBatch(int code,string status,BatchEnvelope? envelope=null,string? language=null,
         ConformanceCounterexample? counterexample=null)
     {
@@ -257,9 +197,6 @@ internal static class EvidenceCli
         Console.WriteLine(JsonSerializer.Serialize(new{status,exitCode=code,batchId=envelope?.batchId,evidenceIds,language,counterexample},Wire));
         return code;
     }
-
-    private static bool Valid(Envelope envelope)=>envelope.schemaVersion==1&&envelope.identity is not null&&
-        envelope.identity.IsComplete()&&envelope.evidenceId==envelope.identity.Digest();
 
     private static void WriteNew<T>(string path,T envelope)
     {

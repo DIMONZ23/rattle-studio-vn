@@ -146,6 +146,25 @@ app.MapPost("/api/contracts/batch",async(ContractBatchRequest input,ContractEvid
     catch(IOException){return Results.Json(new{error="Source access failed"},statusCode:503);}
     catch(UnauthorizedAccessException){return Results.StatusCode(403);}
 });
+// Raw bytes: do not parse/re-serialize in the browser before strict duplicate-key checks.
+app.MapPost("/api/contracts/portable-inspect",async(HttpContext context,CancellationToken ct)=>{
+    if(context.Request.ContentLength>PortableEvidence.MaxBytes)return Results.StatusCode(413);
+    using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
+    timeout.CancelAfter(TimeSpan.FromSeconds(5));
+    using var output=new MemoryStream();
+    var buffer=new byte[4096];
+    try{
+        int count;
+        while((count=await context.Request.Body.ReadAsync(buffer,timeout.Token))!=0){
+            if(output.Length+count>PortableEvidence.MaxBytes)return Results.StatusCode(413);
+            output.Write(buffer,0,count);
+        }
+        var inspected=PortableEvidence.Inspect(output.ToArray());
+        return inspected is null?Results.BadRequest(new{error="Invalid portable evidence"}):Results.Ok(inspected);
+    }
+    catch(OperationCanceledException){return Results.StatusCode(408);}
+    catch(IOException){return Results.BadRequest(new{error="Invalid portable evidence"});}
+});
 app.MapPost("/api/proofs/check", async (ProofRequest input, AnTTProofEngine engine, CancellationToken ct) => {
     if (string.IsNullOrWhiteSpace(input.Workspace) || string.IsNullOrWhiteSpace(input.File)) return Results.BadRequest(new { error="workspace and file are required" });
     try {
