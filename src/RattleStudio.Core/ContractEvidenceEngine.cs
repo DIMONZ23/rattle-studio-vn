@@ -1,7 +1,4 @@
 
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 
 namespace RattleStudio.Core;
 
@@ -18,7 +15,6 @@ public sealed record ContractEvidenceResult(ContractRunStatus Status,string Cont
 public sealed class ContractEvidenceEngine(RattleProofEngine rattle,FiniteConformanceEngine conformance)
 {
     private readonly SemaphoreSlim gate=new(1,1);
-    private static readonly UTF8Encoding Utf8=new(false,true);
     public ContractSources Inspect(string workspace,string language,string? contract=null)
     {
         _=FiniteConformanceEngine.SourcePath(language);
@@ -77,16 +73,6 @@ public sealed class ContractEvidenceEngine(RattleProofEngine rattle,FiniteConfor
 
     // Stable digest excludes timestamps, temporary paths and timings. Replay always re-runs both engines;
     // equality only means reproduced evidence on the included identities, not a signed certificate.
-    internal static string ComputeEvidenceId(RattleProofResult proof,ConformanceResult runtime)
-    {
-        var stable=new{
-            schemaVersion=1,contract=runtime.Contract,language=runtime.Language,scope=proof.Scope,
-            modelSourceSha=proof.SourceSha,compilerSha=proof.CompilerSha,stage=proof.Stage,pin=proof.UpstreamPin,
-            theoremSha=proof.TheoremSha,typingSha=proof.TypingSha,
-            implementationPath=runtime.Source?.Path,implementationSha=runtime.Source?.Sha256,
-            harnessSha=runtime.HarnessSha,runtimeVersion=runtime.RuntimeVersion,outputSha=runtime.OutputSha,
-            checkedPairs=runtime.CheckedPairs,mismatches=runtime.Mismatches
-        };
-        return Convert.ToHexString(SHA256.HashData(Utf8.GetBytes(JsonSerializer.Serialize(stable)))).ToLowerInvariant();
-    }
+    internal static string ComputeEvidenceId(RattleProofResult proof,ConformanceResult runtime)=>
+        ContractEvidenceIdentity.FromResults(proof,runtime).Digest();
 }

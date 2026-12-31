@@ -65,6 +65,7 @@ try {
     Run-Step 'euclidean-contract' {python tests/euclidean_contract_smoke.py} @{'EUCLIDEAN CONTRACT TOTAL'=23}
     if(!(Test-Path -LiteralPath $divisionEvidence) -or (Get-Item -LiteralPath $divisionEvidence).LastWriteTimeUtc -lt $start.UtcDateTime){throw 'No fresh division evidence'}
     Copy-Item -LiteralPath $divisionEvidence -Destination (Join-Path $out 'euclidean-results.json')
+    Run-Step 'cli-evidence' {python tests/cli_evidence_smoke.py} @{'CLI EVIDENCE TOTAL'=25}
     Push-Location frontend
     try {
         Run-Step 'ui-dependencies' {npm ci --no-audit --no-fund}
@@ -92,7 +93,7 @@ try {
         Write-Output 'Chrome E2E TOTAL 15 PASS 15 FAIL 0'
     } finally {Pop-Location}
     $total=0; foreach($group in $results){$total+=[int]$group.total}
-    if($total -ne 340){throw "Unexpected full regression total $total"}
+    if($total -ne 365){throw "Unexpected full regression total $total"}
     $complete=$true
     Write-Output "FULL REGRESSION TOTAL $total PASS $total FAIL 0"
 } finally {
