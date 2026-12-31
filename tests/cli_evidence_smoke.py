@@ -167,6 +167,56 @@ with tempfile.TemporaryDirectory(prefix="rattle-cli-") as d:
                 _,bad_result=call("/api/contracts/batch","POST",{"workspace":"interval","contract":interval},timeout=2040)
                 check("failing actual batch exposes no portable envelope",bad_result["status"]=="RuntimeMismatch" and "portableEvidence" not in bad_result)
             finally:py.write_bytes(py_bytes)
+            # One real campaign executes fresh proof + all runtimes per named trusted workspace.
+            manifest=root/"campaign.json";report=root/"campaign-report.json"
+            allocation_contract="priority-allocation-u8-v1"
+            def write_manifest(entries):
+                manifest.write_text(json.dumps({"schemaVersion":1,"entries":entries}),encoding="utf8")
+            def campaign(*extra):return cli("campaign","--manifest",manifest,"--port",port,*extra)
+            check("campaign requires manifest",status(cli("campaign"),2,"ManifestRequired"))
+            manifest.write_bytes(b" "*32769)
+            check("campaign rejects oversized manifest",status(campaign(),5,"InvalidManifest"))
+            manifest.write_bytes(b'{"schemaVersion":1,"schemaVersion":1,"entries":[]}')
+            check("campaign rejects duplicate keys",status(campaign(),5,"InvalidManifest"))
+            write_manifest([{"workspace":"division","contract":CONTRACT,"url":"http://example.invalid"}])
+            check("campaign rejects external endpoint field",status(campaign(),5,"InvalidManifest"))
+            write_manifest([{"workspace":"../other","contract":CONTRACT}])
+            check("campaign rejects traversal before execution",status(campaign(),5,"InvalidManifest"))
+            write_manifest([{"workspace":"division","contract":CONTRACT},{"workspace":"Division","contract":CONTRACT}])
+            check("campaign rejects duplicate workspace",status(campaign(),5,"InvalidManifest"))
+            write_manifest([{"workspace":"division","contract":"unknown"}])
+            check("campaign rejects unknown contract",status(campaign(),5,"InvalidManifest"))
+            write_manifest([{"workspace":"division","contract":CONTRACT,"expectedBatchId":"A"*64}])
+            check("campaign rejects malformed expected ID",status(campaign(),5,"InvalidManifest"))
+            check("campaign creates allocation reference",call("/api/editor/project","POST",{"name":"allocation","template":"allocation"})[0]==201)
+            expected_fixture={"implementation.mjs":"ec79465e076898af5a7d28646ab05507a2a522afe7d1d6f39880c66736ae4a4c",
+                "implementation.py":"f9845c8edbdb54cced03fa2d1a1573d1e0c22873b7fcf10c218b04595f8cbe86",
+                "implementation.cs":"c268ec36658fd51662f2c2b2a1f06ff91377d56a2482e7a21f22ab30f881a86c"}
+            check("allocation fixture exact LF bytes independent of checkout",all(hashlib.sha256((workspace/"allocation"/name).read_bytes()).hexdigest()==sha for name,sha in expected_fixture.items()))
+            entries=[{"workspace":"addition","contract":ADD},{"workspace":"division","contract":CONTRACT},
+                {"workspace":"interval","contract":interval},{"workspace":"allocation","contract":allocation_contract}]
+            write_manifest(entries);r=campaign("--out",report)
+            check("campaign all four actual contracts match",status(r,0,"AllMatched") and r[1]["total"]==r[1]["passed"]==4 and r[1]["mismatches"]==r[1]["notEstablished"]==0 and [row["workspace"] for row in r[1]["entries"]]==[row["workspace"] for row in entries])
+            fresh=r[1];report_bytes=report.read_bytes()
+            check("campaign report contains all twelve independently validated identities",json.loads(report_bytes)==fresh and all(row["evidence"]["batchId"]==batch_digest(row["evidence"]) and len(row["evidence"]["runs"])==3 and all(run["evidenceId"]==digest(run["identity"]) and run["identity"]["checkedPairs"]==65536 and run["identity"]["mismatches"]==0 for run in row["evidence"]["runs"]) for row in fresh["entries"]) and token.encode() not in report_bytes and str(workspace).encode() not in report_bytes)
+            check("campaign cannot overwrite prior report",status(campaign("--out",report),5,"OutputNotAvailable") and report.read_bytes()==report_bytes)
+            expected={row["workspace"]:row["evidence"]["batchId"] for row in fresh["entries"]}
+            replay_entries=[dict(row,expectedBatchId=expected[row["workspace"]]) for row in entries[2:]]
+            write_manifest(replay_entries);r=campaign()
+            check("campaign fresh replay matches expected batch IDs",status(r,0,"AllMatched") and all(row["status"]=="Matched" and row["evidence"]["batchId"]==expected[row["workspace"]] for row in r[1]["entries"]))
+            # Different exact bytes (same behavior), an actual counterexample, and wrong reference model.
+            division_js=workspace/"division/implementation.mjs";division_src=division_js.read_bytes()
+            failed_report=root/"campaign-fail.json"
+            try:
+                py.write_bytes(py_bytes+b"\n# same behavior, changed identity\n")
+                division_js.write_bytes(division_src.replace(b"quotient * 256",b"0 * 256"))
+                write_manifest([replay_entries[0],entries[1],{"workspace":"allocation","contract":ADD}])
+                r=campaign("--out",failed_report)
+                check("campaign aggregate preserves mismatch and not established counts",status(r,3,"Mismatch") and r[1]["passed"]==0 and r[1]["mismatches"]==2 and r[1]["notEstablished"]==1 and [row["status"] for row in r[1]["entries"]]==["Different","RuntimeMismatch","ReferenceModelMismatch"])
+                check("campaign failed runs cannot expose false evidence",json.loads(failed_report.read_bytes())==r[1] and r[1]["entries"][0]["evidence"]["batchId"]!=expected["interval"] and r[1]["entries"][1]["evidence"] is None and r[1]["entries"][1]["counterexample"] is not None and r[1]["entries"][2]["evidence"] is None)
+            finally:py.write_bytes(py_bytes);division_js.write_bytes(division_src)
+            write_manifest([{"workspace":"allocation","contract":ADD}])
+            check("campaign not-established-only exit code",status(campaign(),4,"NotEstablished"))
             print(f"CLI EVIDENCE TOTAL {passed} PASS {passed} FAIL 0",flush=True)
         finally:
             proc.terminate()

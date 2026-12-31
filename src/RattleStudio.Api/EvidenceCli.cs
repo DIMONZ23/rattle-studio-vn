@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using RattleStudio.Core;
 
-internal static class EvidenceCli
+internal static partial class EvidenceCli
 {
     private static readonly JsonSerializerOptions Wire=new(JsonSerializerDefaults.Web)
     {
@@ -18,6 +18,7 @@ internal static class EvidenceCli
         "--cli batch --workspace NAME --contract CONTRACT [--port 7215] [--out FILE]\n"+
         "--cli batch-replay --workspace NAME --evidence FILE [--port 7215]\n"+
         "--cli batch-inspect --evidence FILE\n"+
+        "--cli campaign --manifest FILE [--port 7215] [--out FILE]\n"+
         "Exit codes: 0 success (inspect: integrity only); 2 usage; 3 mismatch; 4 not established; 5 invalid evidence or output failure.";
 
     public static async Task<int> RunAsync(string[] args)
@@ -31,6 +32,7 @@ internal static class EvidenceCli
             "inspect" or "batch-inspect"=>new[]{"--evidence"},
             "batch"=>new[]{"--workspace","--contract","--port","--out"},
             "batch-replay"=>new[]{"--workspace","--evidence","--port"},
+            "campaign"=>new[]{"--manifest","--port","--out"},
             _=>Array.Empty<string>()
         };
         var options=new Dictionary<string,string>(StringComparer.Ordinal);
@@ -40,16 +42,22 @@ internal static class EvidenceCli
                 !options.TryAdd(args[i],args[i+1]))return Emit(2,"InvalidArguments");
         string? Get(string key)=>options.GetValueOrDefault(key);
         var workspace=Get("--workspace");
-        if(command is not ("inspect" or "batch-inspect")&&(workspace is null||workspace.Length>128||workspace.StartsWith('.')||
-            workspace.EndsWith('.')||workspace.Trim()!=workspace||workspace.IndexOfAny(Path.GetInvalidFileNameChars())>=0||
-            workspace.Contains('/')||workspace.Contains('\\')||workspace.Contains(':')))return Emit(2,"InvalidWorkspace");
+        if(command is not ("inspect" or "batch-inspect" or "campaign")&&!ValidWorkspace(workspace))return Emit(2,"InvalidWorkspace");
         var port=7215;
         if(Get("--port") is { } portValue&&(!int.TryParse(portValue,out port)||port is <1024 or >65535))
             return Emit(2,"InvalidPort");
         string? language=Get("--language"),contract=Get("--contract");
         Envelope? expected=null;BatchEnvelope? expectedBatch=null;
         var batch=command is "batch" or "batch-inspect" or "batch-replay";
-        if(command is "batch-inspect" or "batch-replay")
+        CampaignManifest? campaign=null;
+        if(command=="campaign")
+        {
+            if(Get("--manifest") is not { } manifestPath)return Emit(2,"ManifestRequired");
+            try{campaign=ReadCampaign(manifestPath);if(campaign is null)return Emit(5,"InvalidManifest");}
+            catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
+            {return Emit(5,"InvalidManifest");}
+        }
+        else if(command is "batch-inspect" or "batch-replay")
         {
             if(Get("--evidence") is not { } evidencePath)return Emit(2,"EvidencePathRequired");
             try
@@ -121,6 +129,7 @@ internal static class EvidenceCli
             using var sessionJson=await ReadLimitedAsync(session,4096,stop.Token);
             var token=sessionJson.RootElement.GetProperty("token").GetString();
             if(token is null||token.Length!=64||!token.All(Uri.IsHexDigit))return Emit(4,"SessionUnavailable");
+            if(campaign is not null)return await RunCampaignAsync(http,token,campaign,output,stop.Token);
             if(batch)return await RunBatchAsync(http,token,workspace!,contract!,output,expectedBatch,stop.Token);
             using var request=new HttpRequestMessage(HttpMethod.Post,"/api/contracts/check");
             request.Headers.Add("X-Rattle-Session",token);
@@ -160,22 +169,10 @@ internal static class EvidenceCli
     private static async Task<int> RunBatchAsync(HttpClient http,string token,string workspace,string contract,
         string? output,BatchEnvelope? expected,CancellationToken ct)
     {
-        using var request=new HttpRequestMessage(HttpMethod.Post,"/api/contracts/batch");
-        request.Headers.Add("X-Rattle-Session",token);
-        request.Content=JsonContent.Create(new ContractBatchRequest(workspace,contract),options:Wire);
-        using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);
-        if(response.StatusCode!=HttpStatusCode.OK)return Emit(4,"VerificationUnavailable");
-        using var json=await ReadLimitedAsync(response,1_048_576,ct);
-        var result=json.RootElement.Deserialize<ContractBatchResult>(Wire);
-        if(result is null||result.Contract!=contract)return Emit(4,"InvalidVerificationResponse");
-        if(result.Status==ContractRunStatus.RuntimeMismatch)
-        {
-            var mismatch=result.Runs?.FirstOrDefault(r=>r?.RuntimeTest?.Status==ConformanceStatus.Mismatch);
-            return EmitBatch(3,"RuntimeMismatch",language:mismatch?.Language,counterexample:mismatch?.RuntimeTest?.Counterexample);
-        }
-        if(result.Status!=ContractRunStatus.ReferenceProofAndRuntimeMatch)return Emit(4,result.Status.ToString());
-        var envelope=PortableEvidence.Create(result);
-        if(envelope is null)return Emit(4,"InvalidVerificationResponse");
+        var check=await CheckBatchAsync(http,token,workspace,contract,ct);
+        if(check.Code==3)return EmitBatch(3,check.Status,language:check.Language,counterexample:check.Counterexample);
+        if(check.Code!=0||check.Evidence is null)return Emit(4,check.Status);
+        var envelope=check.Evidence;
         if(expected is not null)
         {
             var matched=expected.batchId==envelope.batchId;
@@ -190,6 +187,27 @@ internal static class EvidenceCli
         return EmitBatch(0,"ReferenceProofAndRuntimeMatch",envelope);
     }
 
+    private static async Task<BatchCheck> CheckBatchAsync(HttpClient http,string token,string workspace,string contract,CancellationToken ct)
+    {
+        using var request=new HttpRequestMessage(HttpMethod.Post,"/api/contracts/batch");
+        request.Headers.Add("X-Rattle-Session",token);
+        request.Content=JsonContent.Create(new ContractBatchRequest(workspace,contract),options:Wire);
+        using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);
+        if(response.StatusCode!=HttpStatusCode.OK)return new(4,"VerificationUnavailable");
+        using var json=await ReadLimitedAsync(response,1_048_576,ct);
+        var result=json.RootElement.Deserialize<ContractBatchResult>(Wire);
+        if(result is null||result.Contract!=contract)return new(4,"InvalidVerificationResponse");
+        if(result.Status==ContractRunStatus.RuntimeMismatch)
+        {
+            var mismatch=result.Runs?.FirstOrDefault(r=>r?.RuntimeTest?.Status==ConformanceStatus.Mismatch);
+            return new(3,"RuntimeMismatch",Language:mismatch?.Language,Counterexample:mismatch?.RuntimeTest?.Counterexample);
+        }
+        if(result.Status!=ContractRunStatus.ReferenceProofAndRuntimeMatch)return new(4,result.Status.ToString());
+        var envelope=PortableEvidence.Create(result);
+        if(envelope is null)return new(4,"InvalidVerificationResponse");
+        return new(0,"ReferenceProofAndRuntimeMatch",envelope);
+    }
+
     private static int EmitBatch(int code,string status,BatchEnvelope? envelope=null,string? language=null,
         ConformanceCounterexample? counterexample=null)
     {
@@ -198,14 +216,14 @@ internal static class EvidenceCli
         return code;
     }
 
-    private static void WriteNew<T>(string path,T envelope)
+    private static void WriteNew<T>(string path,T envelope,JsonSerializerOptions? options=null)
     {
         var temporary=Path.Combine(Path.GetDirectoryName(path)!,".rattle-evidence-"+Guid.NewGuid().ToString("N")+".tmp");
         var created=false;
         try
         {
             using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None))
-            {created=true;JsonSerializer.Serialize(stream,envelope,Indented);stream.Flush(true);}
+            {created=true;JsonSerializer.Serialize(stream,envelope,options??Indented);stream.Flush(true);}
             File.Move(temporary,path,overwrite:false);created=false;
         }
         finally{if(created)File.Delete(temporary);}

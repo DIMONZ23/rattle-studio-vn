@@ -44,3 +44,24 @@ Inspect chỉ kiểm tra integrity và tính đầy đủ của envelope (không
 Trong panel Bằng chứng tổng hợp, chạy proof + runtime hoặc kiểm chứng cả 3 runtime, sau đó chọn “Xuất evidence portable”. Studio tải đúng envelope CLI; ID từng runtime và ID batch không đổi so với CLI cùng nguồn. Nếu nguồn đã thay đổi hoặc kết quả không đủ, không xuất file portable. Nút xuất JSON tổng hợp/batch cũ vẫn dành cho chẩn đoán cục bộ, không thay thế portable envelope.
 
 Nhập JSON portable tối đa 64 KiB vào **Evidence portable (CLI / Studio)**. Hệ thống kiểm tra cấu trúc và digest, từ chối duplicate key, field lạ, batch thiếu hoặc proof identity khác nhau. Trạng thái IntegrityMatchedOnly không có nghĩa là đã chạy proof, không xác thực tác giả. Chọn workspace tin cậy và bấm “Chạy lại evidence đã nhập”. Matched chỉ khi proof mới, runtime mới và snapshot khớp mọi ID; Different nếu runtime sai hoặc ID khác; NotEstablished nếu không có kết quả đầy đủ. Không tự chạy khi nhập file. Nội dung nhập không tạo file ở server và không gửi dữ liệu ra ngoài localhost.
+
+## Campaign: kiểm chứng nhiều hợp đồng theo một kế hoạch
+
+Tạo sẵn các workspace từ mẫu tương ứng trong Studio, sau đó tạo file JSON nhỏ, ví dụ:
+
+```json
+{
+  "schemaVersion": 1,
+  "entries": [
+    { "workspace": "division", "contract": "euclidean-divrem-u8-v1" },
+    { "workspace": "interval", "contract": "interval-overlap-nibble-v1" },
+    { "workspace": "allocation", "contract": "priority-allocation-u8-v1" }
+  ]
+}
+```
+
+    .\RattleStudio.Api.exe --cli campaign --manifest campaign.json --port 7215 --out campaign-result.json
+
+Manifest có 1–8 workspace khác nhau, không chứa URL/đường dẫn tùy ý; chỉ nhập plan tự tạo hoặc đã kiểm tra. Toàn bộ manifest được xác nhận trước khi gọi API local. Mỗi mục chạy tuần tự một proof mới và ba runtime, không dùng evidence cũ thay cho thực thi. Có thể thêm `expectedBatchId` (64 ký tự hex viết thường) từ kết quả đã lưu cho từng mục để replay và so sánh định danh. Nếu kết quả đúng toán học nhưng byte mã khác, trạng thái là Different. File output là báo cáo các mục, không ghi đè file cũ; có thể đưa từng `evidence` thành file batch riêng để dùng batch-inspect hoặc batch-replay. Khi bị hủy hoặc không lấy được session thì command không tạo báo cáo hoàn chỉnh.
+
+Exit 0: tất cả đạt; 3: ít nhất một sai lệch (kể cả khi mục khác chưa có kết luận); 4: ít nhất một mục chưa có kết luận và không có sai lệch đã xác định; 5: file manifest hoặc output không hợp lệ. Đọc cả số lượng `passed`, `mismatches`, `notEstablished` và từng trạng thái. Đây là đợt kiểm chứng các snapshot riêng theo thời gian, không phải snapshot nguyên tử của tất cả workspace hoặc chứng minh cho cả ứng dụng. Kiểm tra lại nếu file được sửa trong hoặc sau đợt chạy.

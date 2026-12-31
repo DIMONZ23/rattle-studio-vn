@@ -331,4 +331,9 @@ with smoke_tempdir(prefix="rattle-release-") as d:
             check("installed single portable inspection is integrity only",status==200 and inspected["status"]=="IntegrityMatchedOnly" and inspected["evidenceId"]==interval_id)
             status,inspected=server.call("/api/contracts/portable-inspect","POST",allocation["portableEvidence"])
             check("installed batch portable inspection matches CLI evidence",status==200 and inspected["status"]=="IntegrityMatchedOnly" and inspected["batchId"]==allocation_batch_id and inspected["evidenceIds"]==allocation_ids)
+            campaign_path=root/"campaign-manifest.json";campaign_report=root/"campaign-report.json"
+            campaign_path.write_text(json.dumps({"schemaVersion":1,"entries":[{"workspace":"interval-demo","contract":"interval-overlap-nibble-v1","expectedBatchId":batch_id},{"workspace":"allocation-demo","contract":"priority-allocation-u8-v1","expectedBatchId":allocation_batch_id}]}),encoding="utf8")
+            code,result=installed_cli("campaign","--manifest",campaign_path,"--port",server.port,"--out",campaign_report)
+            check("packaged campaign fresh replay matches both contracts",code==0 and result["status"]=="AllMatched" and result["passed"]==2 and [row["status"] for row in result["entries"]]==["Matched","Matched"] and json.loads(campaign_report.read_text(encoding="utf8"))==result)
+            check("packaged campaign exact batch identities",result["entries"][0]["evidence"]==json.loads(batch_cli.read_text(encoding="utf8")) and result["entries"][1]["evidence"]==json.loads(allocation_cli.read_text(encoding="utf8")))
 print(f"PACKAGE SMOKE TOTAL {passed} PASS {passed} FAIL 0",flush=True)
